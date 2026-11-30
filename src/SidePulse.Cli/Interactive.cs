@@ -14,7 +14,7 @@ public static class Interactive
         if (!TerminalMode.Interactive)
         {
             if (args.Length == 0) return ["--help"];
-            if (args.Length == 1 && args[0] is "about" or "animations" or "agents" or "link" or "host" or "profiles") return [args[0], "--help"];
+            if (args.Length == 1 && args[0] is "about" or "animations" or "agents" or "link" or "host" or "profiles" or "setup") return [args[0], "--help"];
             return args;
         }
         if (args.Length > 1 || args.Length == 1 && args[0] is not ("about" or "animations" or "agents" or "link" or "host" or "profiles" or "update")) return args;

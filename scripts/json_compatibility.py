@@ -83,7 +83,12 @@ def main():
                                           capture_output=True, text=True, timeout=15)
                 channel = response.stdout if response.returncode == 0 else response.stderr
                 try:
-                    value = normalize(json.loads(channel), executable)
+                    value = json.loads(channel)
+                    if command == ['about', 'info', '--json'] and response.returncode == 0:
+                        version = subprocess.check_output([str(executable), '--version'], env=environment, text=True, timeout=15).strip()
+                        assert value['version'] == version, (value, version)
+                        value['version'] = '<executable-version>'
+                    value = normalize(value, executable)
                 except ValueError as error:
                     raise AssertionError(f'Invalid JSON for {command}, exit {response.returncode}') from error
                 results.append((response.returncode, value))

@@ -1,3 +1,4 @@
+using Spectre.Console.Cli;
 using SidePulse.Core;
 using Spectre.Console;
 
@@ -12,7 +13,7 @@ public sealed class ShellSession(Func<string[], CancellationToken, int> execute)
 {
     private static readonly MenuItem[] Home = [new("Send state"), new("Animations"), new("Devices & phones"),
         new("Agents & host"), new("Settings"), new("Help & about"), new("Quit")];
-    private static readonly string[] Groups = ["about", "animations", "agents", "link", "host", "profiles", "update"];
+    private static readonly string[] Groups = ["about", "animations", "agents", "link", "host", "profiles", "update", "setup"];
     private readonly List<string> target = new(PreferenceStore.Default.Read().OutputArguments);
     private readonly Stack<string> parents = new();
     private bool preview;
@@ -53,11 +54,13 @@ public sealed class ShellSession(Func<string[], CancellationToken, int> execute)
                     }
                     if (section == "Settings")
                     {
-                        var action = Interactive.Choose(section, [new("Preferences"), new("Diagnostics", ["doctor"]), new("Installation"), new("Updates"), new("Profiles"), new("Back")]);
+                        var action = Interactive.Choose(section, [new("Preferences"), new("Diagnostics", ["doctor"]), new("Installation"), new("Updates"), new("Profiles"), new("Back"), new("First-run setup", ["setup"])]);
                         if (action is null || action.Label == "Back") { section = Back(); continue; }
-                        if (action.Arguments is { } command) RunCommand(command); else { parents.Push(section); section = action.Label.ToLowerInvariant(); }
+                        if (action.Label == "First-run setup") Setup();
+                        else if (action.Arguments is { } command) RunCommand(command); else { parents.Push(section); section = action.Label.ToLowerInvariant(); }
                         continue;
                     }
+                    if (section == "setup") { Setup(); section = Back(); continue; }
                     if (section == "preferences") { EditPreferences(); section = Back(); continue; }
                     if (section == "installation")
                     {
@@ -103,6 +106,52 @@ public sealed class ShellSession(Func<string[], CancellationToken, int> execute)
     }
 
     private string? Back() => parents.TryPop(out var parent) ? parent : null;
+
+    private void Setup()
+    {
+        while (true)
+        {
+            var status = Installation.Status();
+            var step = Interactive.Choose("First-run setup",
+                [new("Install for this user"), new("Continue in portable mode"), new("Pair a phone"),
+                 new("Choose preferred output"), new("Preview first state"), new("Send first state"),
+                 new("Register an agent integration"), new("Back")],
+                $"Installation: {(status.installedExecutableExists ? status.installedExecutable : "portable")}\nOutput: {PreferenceStore.Default.Read().OutputDescription}");
+            switch (step?.Label)
+            {
+                case null or "Back": return;
+                case "Continue in portable mode":
+                    Console.WriteLine("Keep this executable at a permanent path before registering hooks. Use agents repair if you move it later.");
+                    break;
+                case "Install for this user":
+                    var install = new List<string> { "install", "--directory", status.directory ?? UserInstallation.DefaultDirectory };
+                    if (Interactive.Confirm("Add spn to user PATH?", false)) install.AddRange(["--add-to-path", "--shell", TerminalMode.Shell]);
+                    if (RunCommand([.. install, "--dry-run"]) == 0 && Interactive.Confirm("Apply the installation shown above?", false))
+                        RunCommand([.. install]);
+                    break;
+                case "Pair a phone":
+                    RunCommand(["link", "pair", Interactive.Ask("Phone alias")]);
+                    break;
+                case "Choose preferred output":
+                    ChangeOutput();
+                    break;
+                case "Preview first state":
+                    RunCommand(["state", "working", .. target, "--dry-run"]);
+                    break;
+                case "Send first state":
+                    if (Interactive.Confirm("Send Working to the preferred output now?", false))
+                        RunCommand(["state", "working", .. target]);
+                    break;
+                case "Register an agent integration":
+                    if (!status.installedExecutableExists && !Interactive.Confirm("Hooks will use this portable path. Continue without installing?", false)) break;
+                    var provider = Interactive.Pick("Agent", Enum.GetValues<AgentProvider>());
+                    string[] hooks = ["agents", "install", provider.ToString()];
+                    if (RunCommand([.. hooks, "--dry-run"]) == 0 && Interactive.Confirm("Register the hooks shown above?", false))
+                        RunCommand(hooks);
+                    break;
+            }
+        }
+    }
 
     private void SendState()
     {
@@ -206,5 +255,16 @@ public sealed class ShellSession(Func<string[], CancellationToken, int> execute)
         }
         catch (OperationCanceledException) { recent = "Cancelled."; Console.WriteLine(recent); return 1; }
         finally { Console.CancelKeyPress -= cancel; }
+    }
+}
+
+public sealed class SetupSettings : CommandSettings;
+
+public sealed class SetupHelpCommand : Command<SetupSettings>
+{
+    public override int Execute(CommandContext context, SetupSettings settings, CancellationToken cancellationToken)
+    {
+        Console.Error.WriteLine("Run spn setup in an interactive terminal.");
+        return 1;
     }
 }
