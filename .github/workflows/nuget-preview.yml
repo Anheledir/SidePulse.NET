@@ -1,0 +1,45 @@
+name: Publish NuGet preview
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact prerelease package version to publish
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: nuget-preview
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: nuget-preview
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Verify preview version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+        run: |
+          python3 - <<'PY'
+          import os, re, xml.etree.ElementTree as ET
+          version = ET.parse('src/SidePulse.Core/SidePulse.Core.csproj').findtext('./PropertyGroup/PackageVersion')
+          if version != os.environ['REQUESTED_VERSION'] or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-preview\.[1-9][0-9]*', version or ''):
+              raise SystemExit('Enter the exact preview package version from main.')
+          PY
+      - name: Pack and test consumer
+        run: |
+          dotnet restore src/SidePulse.Core --locked-mode
+          python3 scripts/nuget_smoke.py --output tested-packages
+      - name: Publish verified package and symbols
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          test -n "$NUGET_API_KEY"
+          dotnet nuget push tested-packages/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json

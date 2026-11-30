@@ -1,4 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>SidePulse.NET</PackageId>
+    <PackageVersion>0.1.0-preview.1</PackageVersion>
+    <Authors>Gordon Breuer</Authors>
+    <Description>Send LED programs to SidePulse devices and phones from .NET applications.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/Anheledir/SidePulse.NET</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../samples/SidePulse.Consumer/README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../NOTICE.md" Pack="true" PackagePath="/" />
+    <None Include="../../third-party/inteliwear-sidepulse/LICENSE" Pack="true" PackagePath="licenses/inteliwear-sidepulse/" />
+    <None Include="../../third-party/dotnet-packages/**/*" Pack="true" PackagePath="licenses/dotnet-packages/%(RecursiveDir)" />
+  </ItemGroup>
   <ItemGroup><PackageReference Include="System.Security.Cryptography.ProtectedData" /></ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Animations/*.LED" />

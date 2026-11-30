@@ -10,8 +10,13 @@ public sealed class PhoneBridge(HttpClient client)
         var payload = new BridgePayload(new(1), program.Text, new(Guid.NewGuid().ToString()));
         try
         {
-            using var response = await client.PostAsJsonAsync(
-                "https://bridge.sidepulse.io/api/leds/" + Uri.EscapeDataString("apns_" + token), payload, CoreJson.Info<BridgePayload>(), cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Post,
+                "https://bridge.sidepulse.io/api/leds/" + Uri.EscapeDataString("apns_" + token))
+            {
+                Content = JsonContent.Create(payload, CoreJson.Info<BridgePayload>())
+            };
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
                 throw new IOException($"Phone bridge returned HTTP {(int)response.StatusCode}.");
         }

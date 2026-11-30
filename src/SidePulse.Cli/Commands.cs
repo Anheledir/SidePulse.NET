@@ -65,25 +65,23 @@ public class TargetSettings : CommandSettings
 
 public static class Delivery
 {
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
     public static async Task Send(TargetSettings settings, LedProgram program, CancellationToken cancellationToken, Preferences? preferences = null)
     {
         if (settings.DryRun) return;
         var target = (preferences ?? PreferenceStore.Default.Read()).ResolveOutput(settings.Device, settings.Phone, settings.TokenEnvironment,
             DeviceTransport.Discover, () => File.Exists(LinkStore.DefaultPath) ? PhoneStores.Open().List() : []);
-        if (target.Transport == OutputTransport.Phone)
+        var client = new SidePulseClient(Http, Path.Combine(Path.GetDirectoryName(LinkStore.DefaultPath)!, "device-locks"));
+        if (target.Transport is not (OutputTransport.Phone or OutputTransport.TokenEnvironment))
         {
-            var phone = PhoneStores.Open().Get(target.Value);
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            await new PhoneBridge(client).SendAsync(phone.Token, program, cancellationToken);
+            await client.SendToDeviceAsync(target.Value, program, cancellationToken);
+            return;
         }
-        else if (target.Transport == OutputTransport.TokenEnvironment)
-        {
-            var token = Environment.GetEnvironmentVariable(target.Value);
-            if (string.IsNullOrWhiteSpace(token)) throw new ArgumentException("The selected token environment variable is empty.");
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            await new PhoneBridge(client).SendAsync(token, program, cancellationToken);
-        }
-        else DeviceTransport.Write(target.Value, program);
+        var token = target.Transport == OutputTransport.Phone
+            ? PhoneStores.Open().Get(target.Value).Token
+            : Environment.GetEnvironmentVariable(target.Value);
+        if (string.IsNullOrWhiteSpace(token)) throw new ArgumentException("The selected token environment variable is empty.");
+        await client.SendToPhoneAsync(token, program, cancellationToken);
     }
     public static void Receipt(TargetSettings settings, LedProgram program)
     {

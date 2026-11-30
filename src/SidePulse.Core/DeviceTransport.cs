@@ -49,10 +49,16 @@ public static class DeviceTransport
     }
 
     public static void Write(string path, LedProgram program)
+        => Write(path, program, null, CancellationToken.None);
+
+    internal static void Write(string path, LedProgram program, string? lockDirectory, CancellationToken token)
     {
-        using var lease = DeviceWriteLease.Acquire(System.IO.Path.GetDirectoryName(Resolve(path))!);
+        token.ThrowIfCancellationRequested();
+        var file = Resolve(path);
+        using var lease = DeviceWriteLease.Acquire(System.IO.Path.GetDirectoryName(file)!, lockDirectory);
+        token.ThrowIfCancellationRequested();
         // Write to the existing virtual file. Atomic rename is unsuitable for the device filesystem.
-        using var stream = new FileStream(Resolve(path), FileMode.Open, FileAccess.Write, FileShare.Read,
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Write, FileShare.Read,
             4096, FileOptions.WriteThrough);
         var bytes = Encoding.UTF8.GetBytes(program.Text);
         stream.Write(bytes);
