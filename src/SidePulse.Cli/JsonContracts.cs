@@ -66,6 +66,7 @@ public static class CliJson
 [JsonSerializable(typeof(ExportReply))]
 [JsonSerializable(typeof(ProfileReply))]
 [JsonSerializable(typeof(AgentInstallReply))]
+[JsonSerializable(typeof(AgentRepairReply))]
 [JsonSerializable(typeof(InstallationStatus))]
 [JsonSerializable(typeof(LinkReply))]
 [JsonSerializable(typeof(AboutReply))]

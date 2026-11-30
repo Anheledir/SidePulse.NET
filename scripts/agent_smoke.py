@@ -1,16 +1,72 @@
 """Exercise native generated wrappers, owned hook setup and detached host control, without agent accounts."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 
 
+def repair_checks(exe):
+    with tempfile.TemporaryDirectory(prefix="SidePulse repair ' ü ") as directory:
+        root = Path(directory).resolve()
+        env = dict(os.environ, SIDEPULSE_NET_HOME=str(root / 'state'))
+        old = root / 'Downloads' / Path(exe).name
+        new = root / 'Programs ü' / Path(exe).name
+        for path in (old, new):
+            path.parent.mkdir()
+            shutil.copy2(exe, path)
+        def run(*args, success=True):
+            result = subprocess.run([exe, *args], capture_output=True, text=True, env=env, timeout=15)
+            assert (result.returncode == 0) == success, (args, result.stdout, result.stderr)
+            return result
+        preview = json.loads(run('agents', 'repair', '--exe', str(new), '--json').stdout)
+        assert len(preview['providers']) == 5 and preview['dryRun']
+        assert not (root / 'state').exists(), 'Default preview created configuration/lock/backup files'
+        for provider in ('copilot', 'codex', 'claude', 'kiro', 'opencode'):
+            config = root / (provider + ('.js' if provider == 'opencode' else '.json'))
+            original = b'{"permissions":{"allow":["Read"]},"trust":"keep","hooks":{}}\n' if provider in ('codex', 'claude') else None
+            if original:
+                config.write_bytes(original)
+            run('agents', 'install', provider, '--config', str(config), '--exe', str(old))
+            installed = config.read_bytes()
+            before = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
+            plan = json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--dry-run', '--json').stdout)
+            assert plan['providers'][0]['State'] == 'ready', plan
+            assert Path(plan['providers'][0]['OldExecutable']).samefile(old), (plan, str(old))
+            after = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
+            assert before == after, 'Repair preview changed files'
+            reply = json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--apply', '--json').stdout)
+            result = reply['providers'][0]
+            assert result['State'] == 'repaired' and Path(result['Backup']).read_bytes() == installed
+            current = config.read_bytes()
+            assert json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--apply', '--json').stdout)['providers'][0]['State'] == 'already-current'
+            run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--apply', '--dryrun', '--json', success=False)
+            assert config.read_bytes() == current
+            # Simulate a process stopping after replacing provider bytes but before
+            # clearing its journal. Recovery must change only metadata, not settings.
+            ownership = next(p for p in (root / 'state' / 'integrations').glob('*.json') if Path(json.loads(p.read_text())['Target']).samefile(config))
+            journal = json.loads(ownership.read_text())
+            journal['PreviousInstalledHash'] = hashlib.sha256(installed).hexdigest().upper()
+            ownership.write_text(json.dumps(journal), encoding='utf-8')
+            pending = ownership.read_bytes()
+            assert json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--recover', '--dry-run', '--json').stdout)['providers'][0]['State'] == 'preview-recover'
+            assert ownership.read_bytes() == pending and config.read_bytes() == current
+            recovered = json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--recover', '--json').stdout)['providers'][0]
+            assert recovered['State'] == 'recovered' and recovered['Reason'] is None
+            assert config.read_bytes() == current
+            run('agents', 'uninstall', provider, '--config', str(config))
+            assert (config.read_bytes() if config.exists() else None) == original
+        print('Five-provider repair previews, exact backups, repeat apply and original restoration passed.', flush=True)
+
+
 def main():
     exe = str(Path(sys.argv[1]).resolve())
+    repair_checks(exe)
     with tempfile.TemporaryDirectory(prefix="SidePulse agents ü ") as directory:
         root = Path(directory)
         env = os.environ.copy()
@@ -53,6 +109,11 @@ def main():
             print('Detached host ready.', flush=True)
             assert first['Running']
             assert status()['Running']
+            hook_path = configs['claude'][0]
+            before_repair = hook_path.read_bytes()
+            refused = subprocess.run([exe, 'agents', 'repair', 'claude', '--config', str(hook_path), '--exe', exe, '--apply', '--json'], env=env, capture_output=True, text=True, timeout=15)
+            assert refused.returncode != 0 and 'Stop the host' in refused.stderr
+            assert hook_path.read_bytes() == before_repair
             second = json.loads(run('host', 'start', '--exe', exe, '--device', directory, '--json'))
             assert second['ProcessId'] == first['ProcessId']
 

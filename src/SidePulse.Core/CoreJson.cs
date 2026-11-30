@@ -5,7 +5,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace SidePulse.Core;
 
 internal sealed record LinkStoreDocument(int Version, string? DefaultAlias, List<PhoneLink> Links);
-internal sealed record HookOwnershipManifest(string Target, string BeforeHash, string InstalledHash, string? Backup);
+internal sealed record HookOwnershipManifest(string Target, string BeforeHash, string InstalledHash, string? Backup, string? PreviousInstalledHash = null, string? RepairBackup = null);
 internal sealed record BridgeAps([property: JsonPropertyName("content-available")] int ContentAvailable);
 internal sealed record BridgeEvent(string sidepulse_event_id);
 internal sealed record BridgePayload(BridgeAps aps, string leds, BridgeEvent data);

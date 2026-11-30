@@ -147,3 +147,68 @@ Checked 2026-10-23:
 - [OpenCode question events](https://github.com/anomalyco/opencode/blob/v1.2.27/packages/opencode/src/question/service.ts)
 - [Kiro standalone schema](https://kiro.dev/docs/hooks/)
 - [Kiro triggers and session identity](https://kiro.dev/docs/hooks/types/)
+
+## Repair paths after moving or installing SPN
+
+```shell
+spn agents repair --json
+spn agents repair claude --exe "/permanent/path/spn" --dry-run --json
+spn host stop
+spn agents repair claude --exe "/permanent/path/spn" --apply
+spn host start --phone default
+```
+
+`agents repair` previews all five current providers. Select a provider to repair
+only that integration; `--config` requires a selected provider. The default target
+executable is the verified installed location when one is registered, otherwise
+the running SPN. Use `--exe` to select another existing `spn`/`spn.exe`. The old
+executable may already be gone. Use the actual previous host options when restarting;
+the example phone option above is not a remembered host configuration.
+
+Preview shows provider/file, old/new paths and `ready`, `already-current`,
+`not-installed`, `modified`, `unavailable`, `unrecognized` or `repair-pending` state.
+It creates no settings, locks, backups or ownership records. Repair changes only
+files owned by this SPN installation and matching their recorded hash. It regenerates
+the complete prior configuration from the exact original backup and recognized path;
+if that does not match, it refuses. This supports existing beta ownership records
+without requiring the old executable to exist. Unknown older generator formats may
+need manual review or explicit uninstall/reinstall instead.
+
+Apply requires `--apply`; `--dry-run` is also accepted as an explicit preview.
+Unknown/repeated options fail before mutation. A running SPN host blocks apply or
+recovery: stop it first and restart explicitly with the same output/profile options.
+No provider trust/permission file or approval is changed. Providers may ask you to
+review the changed hook command when next started. Unrelated provider settings are
+preserved, and handlers are regenerated from the original baseline rather than
+appended again.
+
+Before writing, SPN rechecks ownership under the target lock and makes a private,
+byte-exact `*.sidepulse-net-repair-*.bak`. The original pre-install backup remains
+intact so uninstall can restore the original bytes even after multiple repairs.
+Repair also preserves the provider file's access permissions. Edited files,
+missing/modified backups, symlinks and unknown configurations are refused. A batch
+with known conflicts refuses before changing any provider. A later I/O failure may
+leave earlier providers repaired; their status and backups remain inspectable.
+Preview again, then retry only the affected provider.
+
+## Interrupted repair
+
+```shell
+spn agents repair claude --recover --dry-run --json
+spn agents repair claude --recover --json
+spn agents repair claude --dry-run --json
+```
+
+A journal records the old/new hashes before replacing provider configuration. An
+interruption at either atomic-write boundary is reported as `repair-pending`.
+`--recover` verifies the repair backup and current bytes, then reconciles ownership
+metadata to whichever recognized version is present; it never rewrites the provider
+file. It refuses if the file or repair backup was manually edited. Use a preview
+before retrying repair. Uninstall refuses pending repairs until reconciled. Keep
+both backups for manual recovery if ownership checks cannot be satisfied.
+
+JSON uses `dryRun`, `hostRunning`, and `providers`; each provider includes `Provider`,
+`Target`, `State`, `OldExecutable`, `NewExecutable`, `Backup`, and `Reason`. Preview
+returns inspection results even for conflicts; apply refuses conflicted batches.
+Recovery returns exit 1 when any provider remains blocked. These commands do not
+claim validation of a real external provider session; that acceptance remains #40.
