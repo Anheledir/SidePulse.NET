@@ -13,7 +13,7 @@ import time
 
 def repair_checks(exe):
     with tempfile.TemporaryDirectory(prefix="SidePulse repair ' ü ") as directory:
-        root = Path(directory)
+        root = Path(directory).resolve()
         env = dict(os.environ, SIDEPULSE_NET_HOME=str(root / 'state'))
         old = root / 'Downloads' / Path(exe).name
         new = root / 'Programs ü' / Path(exe).name
@@ -36,7 +36,8 @@ def repair_checks(exe):
             installed = config.read_bytes()
             before = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
             plan = json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--dry-run', '--json').stdout)
-            assert plan['providers'][0]['OldExecutable'] == str(old)
+            assert plan['providers'][0]['State'] == 'ready', plan
+            assert Path(plan['providers'][0]['OldExecutable']).samefile(old), (plan, str(old))
             after = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file()}
             assert before == after, 'Repair preview changed files'
             reply = json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--apply', '--json').stdout)
@@ -48,7 +49,7 @@ def repair_checks(exe):
             assert config.read_bytes() == current
             # Simulate a process stopping after replacing provider bytes but before
             # clearing its journal. Recovery must change only metadata, not settings.
-            ownership = next(p for p in (root / 'state' / 'integrations').glob('*.json') if json.loads(p.read_text())['Target'] == str(config))
+            ownership = next(p for p in (root / 'state' / 'integrations').glob('*.json') if Path(json.loads(p.read_text())['Target']).samefile(config))
             journal = json.loads(ownership.read_text())
             journal['PreviousInstalledHash'] = hashlib.sha256(installed).hexdigest().upper()
             ownership.write_text(json.dumps(journal), encoding='utf-8')
