@@ -156,11 +156,18 @@ public static class Interactive
     {
         if (group == "update")
         {
-            var action = Choose("Updates", [new("Check", ["update", "check"]), new("Install"), new("Status", ["update", "status"])]);
+            var action = Choose("Updates", [new("Check"), new("Install"), new("Status", ["update", "status"])]);
             if (action is null) return null;
             if (action.Arguments is { } direct) return direct;
-            var command = new List<string> { "update", "install" };
-            if (Confirm("Include prereleases?", false)) command.Add("--prerelease");
+            var checking = action.Label == "Check";
+            var command = new List<string> { "update", checking ? "check" : "install" };
+            var previewBuild = new ReleaseVersion(ProjectInfo.Version).IsPrerelease;
+            var channels = previewBuild ? new[] { "Include previews", "Stable only", "Back" }
+                : new[] { "Stable only", "Include previews", "Back" };
+            var channel = Choose("Release channel", channels.Select(label => new MenuItem(label)).ToArray());
+            if (channel is null || channel.Label == "Back") return null;
+            if (channel.Label == "Include previews") command.Add("--prerelease");
+            if (checking) return command.ToArray();
             if (Confirm("Preview the update only?", true)) command.Add("--dry-run");
             return Review(command);
         }

@@ -70,6 +70,19 @@ def main(executable):
                         self.process.kill()
                     os.close(self.master)
 
+        preview_build = '-' in subprocess.check_output([executable, '--version'], env=env, text=True).strip()
+        updates = Terminal(['update'])
+        try:
+            updates.until('Check')
+            updates.send(b'\r')
+            updates.until('> Include previews' if preview_build else '> Stable only')
+            updates.until('Stable only' if preview_build else 'Include previews')
+            updates.send(b'\x1b')
+            updates.until('Quit')
+            updates.send(b'\x03')
+        finally:
+            updates.finish()
+
         setup = Terminal(['setup'])
         try:
             setup.until('Preview first state')

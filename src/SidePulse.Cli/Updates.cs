@@ -55,7 +55,7 @@ public sealed class UpdateCheckCommand : AsyncCommand<UpdateSettings>
     {
         var (_, check) = await Updater.Check(settings, cancellationToken);
         var message = check.Available ? $"Update available: {check.Current} -> {check.Latest}. Run update install{(settings.Prerelease ? " --prerelease" : "")} to install."
-            : check.Latest is null ? "No published releases in the selected channel. Preview Actions artifacts are not releases."
+            : check.Latest is null ? (settings.Prerelease ? "No published releases found." : "No stable release is published. To check for beta releases, run spn update check --prerelease.")
             : check.Asset is null ? $"Release {check.Latest} has no checksummed package for {check.Runtime}." : $"Up to date ({check.Current}).";
         Updater.Print(settings, check, message); return 0;
     }
