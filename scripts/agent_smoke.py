@@ -1,5 +1,6 @@
 """Exercise native generated wrappers, owned hook setup and detached host control, without agent accounts."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import shlex
@@ -44,6 +45,18 @@ def repair_checks(exe):
             current = config.read_bytes()
             assert json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--apply', '--json').stdout)['providers'][0]['State'] == 'already-current'
             run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--apply', '--dryrun', '--json', success=False)
+            assert config.read_bytes() == current
+            # Simulate a process stopping after replacing provider bytes but before
+            # clearing its journal. Recovery must change only metadata, not settings.
+            ownership = next(p for p in (root / 'state' / 'integrations').glob('*.json') if json.loads(p.read_text())['Target'] == str(config))
+            journal = json.loads(ownership.read_text())
+            journal['PreviousInstalledHash'] = hashlib.sha256(installed).hexdigest().upper()
+            ownership.write_text(json.dumps(journal), encoding='utf-8')
+            pending = ownership.read_bytes()
+            assert json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--recover', '--dry-run', '--json').stdout)['providers'][0]['State'] == 'preview-recover'
+            assert ownership.read_bytes() == pending and config.read_bytes() == current
+            recovered = json.loads(run('agents', 'repair', provider, '--config', str(config), '--exe', str(new), '--recover', '--json').stdout)['providers'][0]
+            assert recovered['State'] == 'recovered' and recovered['Reason'] is None
             assert config.read_bytes() == current
             run('agents', 'uninstall', provider, '--config', str(config))
             assert (config.read_bytes() if config.exists() else None) == original

@@ -52,7 +52,7 @@ public sealed class AgentRepairCommand : AsyncCommand<AgentRepairSettings>
                 if (settings.Recover && preview.State == "repair-pending")
                 {
                     var status = agent.Installation.RecoverRepair(agent.Target, settings.DryRun);
-                    results.Add(preview with { State = status.State, Backup = status.Backup });
+                    results.Add(preview with { State = status.State, Backup = status.Backup, Reason = null });
                 }
                 else results.Add(settings.Apply && preview.State == "ready" ? agent.Installation.Repair(agent.Target, agent.Agent, executable) : preview);
             }
