@@ -1,5 +1,7 @@
 name: Publish NuGet preview
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       version:
@@ -13,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     environment: nuget-preview
     permissions:
@@ -23,17 +25,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: 10.0.x
-      - name: Verify preview version
+      - name: Verify source and package version
         env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
           REQUESTED_VERSION: ${{ inputs.version }}
         run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
           python3 - <<'PY'
           import os, re, xml.etree.ElementTree as ET
           version = ET.parse('src/SidePulse.Core/SidePulse.Core.csproj').findtext('./PropertyGroup/PackageVersion')
-          if version != os.environ['REQUESTED_VERSION'] or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+-preview\.[1-9][0-9]*', version or ''):
+          if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+(?:-preview\.[1-9][0-9]*)?', version or ''):
+              raise SystemExit('Invalid NuGet package version.')
+          if os.environ['EVENT'] == 'release':
+              cli = ET.parse('src/SidePulse.Cli/SidePulse.Cli.csproj').findtext('./PropertyGroup/Version')
+              if os.environ['RELEASE_TAG'] != 'v' + cli:
+                  raise SystemExit('The published tag must match the tagged CLI version.')
+          elif '-preview.' not in version or version != os.environ['REQUESTED_VERSION']:
               raise SystemExit('Enter the exact preview package version from main.')
           PY
       - name: Pack and test consumer
@@ -50,4 +62,4 @@ jobs:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
           test -n "$NUGET_API_KEY"
-          dotnet nuget push tested-packages/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+          dotnet nuget push tested-packages/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

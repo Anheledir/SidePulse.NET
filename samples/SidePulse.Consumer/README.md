@@ -45,20 +45,24 @@ For `phone`, supply your token through `SIDEPULSE_SAMPLE_PHONE_TOKEN`.
 
 ## Publishing a preview
 
-The manual **Publish NuGet preview** workflow uses NuGet Trusted Publishing
+The **Publish NuGet preview** workflow uses NuGet Trusted Publishing
 through GitHub OIDC. It tests the package before requesting a short-lived
 publishing credential. The package version advances independently of the CLI.
 
 1. In GitHub, configure the `nuget-preview` environment for deployments from
-   `main`. Add the environment variable `NUGET_USER` with the NuGet.org
+   `main` and tags matching `v*`. Add the environment variable `NUGET_USER` with the NuGet.org
    profile name that owns the publishing policy.
 2. In NuGet.org, add a Trusted Publishing policy with GitHub owner
    `Anheledir`, repository `SidePulse.NET`, workflow file
    `nuget-preview.yml`, and environment `nuget-preview`. Scope it to
    `SidePulse.NET` and allow publishing new packages for the first upload,
    and new versions for subsequent uploads.
-3. Dispatch the workflow on `main` with the exact prerelease version in
-   the project. GitHub exchanges its OIDC token for the upload credential
-   only for that run.
+3. Publish the reviewed GitHub release. Its tag must point to a commit on
+   `main` and match the CLI version in that commit. The workflow builds and
+   tests the NuGet package from the tagged source. It skips an existing
+   package version. To publish library changes, bump the library version
+   and update the sample package reference before preparing the release.
+4. For a standalone library preview, dispatch the same workflow on `main`
+   with the exact prerelease version from the library project.
 
 See the [NuGet Trusted Publishing guide](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing).
