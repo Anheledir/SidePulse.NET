@@ -32,7 +32,7 @@ public sealed class ShellSession(Func<string[], CancellationToken, int> execute)
                 {
                     if (section is null)
                     {
-                        var action = Interactive.Choose("SidePulse.NET · Home", Home, HomeContext());
+                        var action = Interactive.Choose("SidePulse.NET · Home", Home, HomeContext(), refreshContext: HomeContext);
                         if (action is null) continue; // Home Esc is navigation, never Quit.
                         if (action.Label == "Quit") return 0;
                         section = action.Label;
@@ -203,6 +203,8 @@ public sealed class ShellSession(Func<string[], CancellationToken, int> execute)
         {
             var snapshot = HostControl.Request("status", CancellationToken.None, TimeSpan.FromMilliseconds(300), waitForConnection: false).GetAwaiter().GetResult();
             host = snapshot.Running ? $"running · {snapshot.State} · {snapshot.Sessions.Count} sessions" : "not connected";
+            if (snapshot.Sessions.Count > 0)
+                host += "\nSessions: " + string.Join(" · ", snapshot.Sessions.Take(3).Select(session => $"{session.Provider}: {session.State}"));
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or UnauthorizedAccessException) { host = "not responding · see Agents & host"; }
         return $"Output: {settings.OutputDescription}\nBrightness: {settings.Brightness}% · Profile: {settings.Profile ?? "built-in"} · Shell: {TerminalMode.Shell}\nHost: {host}\nLast action: {recent ?? "none this session"}";
