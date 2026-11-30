@@ -5,11 +5,11 @@ namespace SidePulse.Core;
 
 internal static class DeviceWriteLease
 {
-    public static FileStream Acquire(string root)
+    public static FileStream Acquire(string root, string? directory = null)
     {
         var key = root.StartsWith("usb:", StringComparison.Ordinal) ? root : Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (OperatingSystem.IsWindows()) key = key.ToUpperInvariant();
-        var directory = Path.Combine(Path.GetDirectoryName(LinkStore.DefaultPath)!, "device-locks");
+        directory ??= Path.Combine(Path.GetDirectoryName(LinkStore.DefaultPath)!, "device-locks");
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))) + ".lock");
         try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }

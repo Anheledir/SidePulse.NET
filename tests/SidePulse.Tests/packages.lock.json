@@ -105,7 +105,7 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
-      "sidepulse.core": {
+      "SidePulse.NET": {
         "type": "Project",
         "dependencies": {
           "System.Security.Cryptography.ProtectedData": "[11.0.0, )"
@@ -115,7 +115,7 @@
         "type": "Project",
         "dependencies": {
           "QRCoder": "[1.9.0, )",
-          "SidePulse.Core": "[1.0.0, )",
+          "SidePulse.NET": "[0.1.0-preview.1, )",
           "Spectre.Console": "[0.57.2, )",
           "Spectre.Console.Cli": "[0.57.2, )"
         }

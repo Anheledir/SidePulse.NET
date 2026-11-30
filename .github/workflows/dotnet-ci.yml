@@ -90,6 +90,8 @@ jobs:
           SOLUTION: ${{ needs.detect.outputs.solution }}
         shell: pwsh
         run: dotnet test $env:SOLUTION --configuration Release --no-build
+      - name: Test the packed NuGet library in a separate consumer
+        run: python scripts/nuget_smoke.py
       - name: Exercise CLI and local host with simulated hardware
         shell: pwsh
         run: |
