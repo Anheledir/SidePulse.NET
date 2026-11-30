@@ -11,7 +11,8 @@ spn update status --json
 spn host start --phone default
 ```
 
-A bare `update` checks only in scripts; in a terminal it offers a cursor menu.
+A bare `update` checks the stable channel in scripts. In a terminal, Check and Install
+offer a choice of release channel, with previews listed first in beta builds.
 Checks use GitHub public releases without an account/token. Stable releases are
 the default. `--prerelease` includes published prereleases and selects the highest
 semantic version. Drafts, tags without releases and Actions artifacts are excluded.
