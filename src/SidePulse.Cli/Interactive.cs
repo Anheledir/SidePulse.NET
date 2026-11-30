@@ -33,26 +33,49 @@ public static class Interactive
             group = null;
         }
     }
-    public static MenuItem? Choose(string title, IReadOnlyList<MenuItem> items, string? context = null, bool search = false)
+    public static MenuItem? Choose(string title, IReadOnlyList<MenuItem> items, string? context = null, bool search = false, Func<string>? refreshContext = null)
     {
         if (!TerminalMode.Interactive) throw new ArgumentException("This action requires an interactive terminal.");
         var selected = InSession ? Math.Clamp(Selections.GetValueOrDefault(title), 0, items.Count - 1) : 0;
         var filter = "";
         var visible = items.ToArray();
         MenuItem? result = null;
+        var size = TerminalSize();
+        var nextContextRefresh = Environment.TickCount64 + 2000;
+
         IRenderable Draw()
         {
-            var rows = visible.Select((item, i) => (IRenderable)new Text((i == selected ? "> " : "  ") + item.Label, i == selected ? new Style(Color.Cyan1, decoration: Decoration.Bold) : Style.Plain)).ToList();
-            if (context is not null) rows.Insert(0, new Text(context + "\n"));
-            if (search) rows.Insert(0, new Text("Search: " + filter));
-            if (visible.Length == 0) rows.Add(new Text("No matching actions."));
-            rows.Add(new Text(search ? "\nType to search · Enter continue · Esc back" : InSession ? "\n↑/↓ select · Enter continue · Esc back · / actions" : "\n↑/↓ select · Enter continue · Esc back", new Style(Color.Grey)));
-            if (visible.Length > 0 && visible[selected].Arguments is { } arguments)
+            var (width, height) = size;
+            var columns = Math.Max(1, width - 6);
+            string Fit(string line) => line.Length <= columns ? line : line[..Math.Max(0, columns - 1)] + "…";
+            var rows = new List<IRenderable>();
+            if (context is not null)
+                rows.AddRange(context.Split('\n').Take(Math.Max(0, height - 8)).Select(line => new Text(Fit(line))));
+            if (search) rows.Add(new Text(Fit("Search: " + filter)));
+
+            // Reserve space for the border, navigation hints and the scroll indicator.
+            var capacity = Math.Max(1, height - rows.Count - 5);
+            var showCommand = width >= 80 && visible.Length < capacity - 3;
+            var offset = Math.Max(0, selected - capacity + 1);
+            for (var i = offset; i < Math.Min(offset + capacity, visible.Length); i++)
             {
-                try { rows.Add(new Panel(new Text(TerminalMode.Command(arguments))).Header("Script command").Border(BoxBorder.Rounded)); }
-                catch (ArgumentException) { rows.Add(new Text("Command export unavailable. Choose another export shell in Settings.")); }
+                var style = i == selected ? new Style(Color.Cyan1, decoration: Decoration.Bold) : Style.Plain;
+                rows.Add(new Text(Fit((i == selected ? "> " : "  ") + visible[i].Label), style));
             }
-            return new Panel(new Rows(rows)).Header(Markup.Escape(title)).Border(BoxBorder.Rounded);
+            if (visible.Length == 0) rows.Add(new Text("No matching actions."));
+            else if (visible.Length > capacity) rows.Add(new Text($"{selected + 1} / {visible.Length}"));
+            rows.Add(new Text(Fit(search ? "Type to search · Enter · Esc back" : InSession ? "↑/↓ select · Enter · Esc back · / actions" : "↑/↓ select · Enter · Esc back")));
+            if (showCommand && visible.Length > 0 && visible[selected].Arguments is { } arguments)
+            {
+                try
+                {
+                    var command = TerminalMode.Command(arguments);
+                    if (command.Length <= columns - 4)
+                        rows.Add(new Panel(new Text(command)).Header("Script command").Border(BoxBorder.Rounded));
+                }
+                catch (ArgumentException) { rows.Add(new Text(Fit("Command export unavailable. Choose another export shell in Settings."))); }
+            }
+            return new Panel(new Rows(rows)).Header(Markup.Escape(Fit(title))).Border(BoxBorder.Rounded);
         }
         var controlC = Console.TreatControlCAsInput;
         try
@@ -63,6 +86,23 @@ public static class Interactive
                 live.Refresh();
                 while (true)
                 {
+                    if (!Console.KeyAvailable)
+                    {
+                        var updatedSize = TerminalSize();
+                        var redraw = updatedSize != size;
+                        size = updatedSize;
+                        if (refreshContext is not null && Environment.TickCount64 >= nextContextRefresh)
+                        {
+                            var updatedContext = refreshContext();
+                            redraw |= updatedContext != context;
+                            context = updatedContext;
+                            nextContextRefresh = Environment.TickCount64 + 2000;
+                        }
+                        if (redraw) { live.UpdateTarget(Draw()); live.Refresh(); }
+                        Thread.Sleep(50);
+                        continue;
+                    }
+                    size = TerminalSize();
                     var input = Console.ReadKey(true);
                     var key = input.Key;
                     if (input.KeyChar == '\u0003')
@@ -92,6 +132,13 @@ public static class Interactive
         finally { Console.TreatControlCAsInput = controlC; }
         return result;
     }
+    private static (int Width, int Height) TerminalSize()
+    {
+        try { return (Math.Max(1, Console.WindowWidth), Math.Max(1, Console.WindowHeight)); }
+        catch (IOException) { return (80, 24); }
+        catch (PlatformNotSupportedException) { return (80, 24); }
+    }
+
     private static readonly Dictionary<string, string> Drafts = new();
     public static string Ask(string prompt, string? value = null)
     {

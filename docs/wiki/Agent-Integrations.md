@@ -212,3 +212,10 @@ JSON uses `dryRun`, `hostRunning`, and `providers`; each provider includes `Prov
 returns inspection results even for conflicts; apply refuses conflicted batches.
 Recovery returns exit 1 when any provider remains blocked. These commands do not
 claim validation of a real external provider session; that acceptance remains #40.
+
+Home refreshes the host summary about every two seconds while the menu is idle.
+It shows the aggregate state, the session count and up to three provider states.
+Use `spn host status --json` when you need the complete snapshot.
+The menu fits the current terminal dimensions and scrolls to keep the selected
+action visible. The script command panel appears when there is enough room.
+The selection marker and status labels also work with `--no-color`.

@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import select
+import signal
 import struct
 import subprocess
 import sys
@@ -181,9 +182,10 @@ def main(executable):
             if restarted.process.poll() is None:
                 restarted.process.kill()
 
+        connected = Terminal(['--no-color'])
+        connected.until('Host: not connected')
         host = subprocess.Popen([executable, 'host', 'run', '--dry-run', '--plain'],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
-        connected = None
         try:
             for _ in range(20):
                 status = subprocess.run([executable, 'host', 'status', '--json'], capture_output=True,
@@ -193,9 +195,13 @@ def main(executable):
                 assert host.poll() is None, 'Dry-run host exited before readiness'
             else:
                 raise AssertionError('Dry-run host did not become ready')
-            connected = Terminal([])
             connected.until('Host: running')
             connected.until('Quit')
+            for height, width in [(24, 80), (20, 60), (30, 100)]:
+                fcntl.ioctl(connected.master, termios.TIOCSWINSZ, struct.pack('HHHH', height, width, 0, 0))
+                connected.process.send_signal(signal.SIGWINCH)
+                connected.until('Host: running')
+                connected.until('Quit')
             connected.send(b'\x1b[A\r')
             connected.finish()
         finally:
