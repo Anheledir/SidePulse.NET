@@ -173,3 +173,14 @@ Windows read-only Pro updates use `--read-only`; raw Dot USB control currently
 supports Linux/macOS with system libusb. A safe Windows USB backend remains open. Storage on/off saves the preference; safely eject and
 reconnect to apply it. See [device protocols](docs/wiki/Devices-and-Protocols.md)
 for prerequisites, transfer semantics and hardware acceptance limits.
+
+## .NET library
+
+Use the `SidePulse.NET` NuGet package in .NET 10 applications to discover mounted
+devices and send LED programs to USB devices or phones. The
+[consumer sample](samples/SidePulse.Consumer/README.md) includes usage and a
+local package test.
+
+Published GitHub releases trigger the NuGet workflow for the same tagged source.
+The library version advances separately from the CLI version. Releases that
+reuse an existing library version leave that NuGet version in place.
