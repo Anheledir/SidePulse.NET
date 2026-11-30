@@ -25,7 +25,7 @@ an agent is working, waiting for input or finished.
 The baseline is **C# / .NET 10 LTS**, **Spectre.Console** and
 **Spectre.Console.Cli**. Windows, macOS and Linux are supported by the preview;
 see the [platform matrix](docs/wiki/Platforms.md) for native credential requirements
-and architecture-specific validation. No release has been published yet.
+and architecture-specific validation. Beta 1 and beta 2 have been published; subsequent changes on main remain unreleased.
 
 Hardware/firmware, real provider sessions and the public release/update flow still
 need acceptance evidence. A live dashboard, device aliases, explicit Python
@@ -154,7 +154,8 @@ with an installation manifest; older previews need one manual upgrade. Stop the
 host first and confirm `installed` before restarting it. See
 [updating and recovery](docs/wiki/Updating.md). Adding the release workflow does not
 publish a release. A matching version tag or manual Prepare release run on `main`
-builds and verifies six archives, then creates an unpublished release draft.
+builds and verifies six archives, then creates an unpublished release draft. Published
+versions are refused; repeat runs reuse complete drafts or resume their original artifacts.
 Publishing the reviewed draft is a separate explicit release action.
 
 ### Device storage and firmware

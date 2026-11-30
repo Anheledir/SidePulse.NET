@@ -245,6 +245,70 @@ public sealed class UpdateTests
         Assert.Throws<IOException>(() => fixture.Prepare());
         Assert.Equal("personal", File.ReadAllText(System.IO.Path.Combine(fixture.Target, "custom.txt")));
     }
+    [Theory]
+    [InlineData("edit")]
+    [InlineData("add")]
+    [InlineData("delete")]
+    [InlineData("empty-directory")]
+    public async Task UserChangesAfterPrepareRefuseTheSwap(string mutation)
+    {
+        using var fixture = new Installation();
+        var personal = System.IO.Path.Combine(fixture.Target, "personal ü.txt");
+        File.WriteAllText(personal, "before");
+        var timestamp = File.GetLastWriteTimeUtc(personal);
+        var plan = fixture.Prepare();
+        switch (mutation)
+        {
+            case "edit": File.WriteAllText(personal, "edited"); File.SetLastWriteTimeUtc(personal, timestamp); break;
+            case "add": File.WriteAllText(System.IO.Path.Combine(fixture.Target, "added.txt"), "new data"); break;
+            case "delete": File.Delete(personal); break;
+            case "empty-directory": Directory.CreateDirectory(System.IO.Path.Combine(fixture.Target, "new empty folder")); break;
+        }
+        var probed = false;
+        await Assert.ThrowsAsync<IOException>(() => UpdateTransaction.Apply(plan, (_, _) => { probed = true; return Task.CompletedTask; }));
+        Assert.False(probed);
+        Assert.False(Directory.Exists(plan.Backup));
+        Assert.Equal("1.0.0", InstallationManifest.Read(fixture.Target).Version);
+        if (mutation == "edit") Assert.Equal("edited", File.ReadAllText(personal));
+        if (mutation == "delete") Assert.False(File.Exists(personal));
+        if (mutation == "add") Assert.Equal("new data", File.ReadAllText(System.IO.Path.Combine(fixture.Target, "added.txt")));
+        if (mutation == "empty-directory") Assert.True(Directory.Exists(System.IO.Path.Combine(fixture.Target, "new empty folder")));
+    }
+    [Fact]
+    public async Task ChangedStagedUserCopyCannotReplaceCurrentData()
+    {
+        using var fixture = new Installation();
+        File.WriteAllText(System.IO.Path.Combine(fixture.Target, "personal.txt"), "current data");
+        var plan = fixture.Prepare();
+        File.WriteAllText(System.IO.Path.Combine(fixture.Stage, "personal.txt"), "stale or injected");
+        await Assert.ThrowsAsync<IOException>(() => UpdateTransaction.Apply(plan, (_, _) => Task.CompletedTask));
+        Assert.Equal("current data", File.ReadAllText(System.IO.Path.Combine(fixture.Target, "personal.txt")));
+        Assert.False(Directory.Exists(plan.Backup));
+    }
+    [Fact]
+    public async Task OldPlansWithoutSnapshotsRefuseRatherThanAssumePreservation()
+    {
+        using var fixture = new Installation();
+        var plan = fixture.Prepare() with { ExpectedTargetTreeHash = null, ExpectedStageTreeHash = null };
+        await Assert.ThrowsAsync<IOException>(() => UpdateTransaction.Apply(plan, (_, _) => Task.CompletedTask));
+        Assert.False(Directory.Exists(plan.Backup));
+    }
+    [Fact]
+    public async Task MutationsDuringStartupProbeRollbackAndRetainBothTrees()
+    {
+        using var fixture = new Installation();
+        File.WriteAllText(System.IO.Path.Combine(fixture.Target, "personal.txt"), "before");
+        var plan = fixture.Prepare();
+        await Assert.ThrowsAsync<IOException>(() => UpdateTransaction.Apply(plan, (target, _) =>
+        {
+            File.WriteAllText(System.IO.Path.Combine(plan.Backup, "personal.txt"), "late write to old handle");
+            File.WriteAllText(System.IO.Path.Combine(target, "new.txt"), "late write in replacement");
+            return Task.CompletedTask;
+        }));
+        Assert.Equal("late write to old handle", File.ReadAllText(System.IO.Path.Combine(fixture.Target, "personal.txt")));
+        Assert.Equal("late write in replacement", File.ReadAllText(System.IO.Path.Combine(plan.Job, "failed-package", "new.txt")));
+        Assert.Equal("failed", UpdateTransaction.Status(fixture.Target)!.State);
+    }
     private static object Release(string tag, bool draft = false, bool prerelease = true) => new { tag_name = tag, draft, prerelease, assets = new[] { new { name = "spn-linux-x64.tar.gz", size = 10 }, new { name = "SHA256SUMS", size = 100 } } };
     private static HttpResponseMessage Json(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text) };
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> handler) : HttpMessageHandler

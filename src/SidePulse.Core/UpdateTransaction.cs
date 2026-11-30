@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace SidePulse.Core;
 
-public sealed record UpdatePlan(string Target, string Stage, string Backup, string Job, string Receipt, string ExpectedManifestHash, string Version, string Runtime, int ParentId, long ParentStartTicks);
+public sealed record UpdatePlan(string Target, string Stage, string Backup, string Job, string Receipt, string ExpectedManifestHash, string Version, string Runtime, int ParentId, long ParentStartTicks, string? ExpectedTargetTreeHash = null, string? ExpectedStageTreeHash = null);
 public sealed record UpdateReceipt(string State, string Version, string Target, string Backup, string Job, string? Error = null);
 public static class UpdateTransaction
 {
@@ -38,6 +38,7 @@ public static class UpdateTransaction
         var current = InstallationManifest.Read(target);
         if (current.Runtime != runtime) throw new IOException("Current installation runtime does not match this process.");
         current.Verify(target, false);
+        var originalTreeHash = Snapshot(target);
         var next = InstallationManifest.Read(stage);
         if (next.Version != version || next.Runtime != runtime) throw new IOException("Staged installation does not match the release.");
         next.Verify(stage, true);
@@ -57,6 +58,8 @@ public static class UpdateTransaction
             else File.SetUnixFileMode(destination, File.GetUnixFileMode(path));
         }
         PreserveDirectoryAccess(target, stage);
+        if (Snapshot(target) != originalTreeHash) throw new IOException("Installation files changed during preparation. Prepare the update again after stopping other writers.");
+        plan = plan with { ExpectedTargetTreeHash = originalTreeHash, ExpectedStageTreeHash = Snapshot(stage) };
         var helper = Path.Combine(job, "helper");
         Directory.CreateDirectory(helper);
         foreach (var file in current.Files)
@@ -71,6 +74,41 @@ public static class UpdateTransaction
         AnimationLibrary.WriteFile(Path.Combine(job, "plan.json"), CoreJson.Serialize(plan, InstallationManifest.Json) + "\n", false);
         Receipt(plan, "prepared");
         return plan;
+    }
+    // Include unowned files, empty directories and access permissions. Content hashes
+    // are independent of timestamps, so equal-size edits and restored timestamps count.
+    private static string Snapshot(string root)
+    {
+        using var bytes = new MemoryStream();
+        using var writer = new BinaryWriter(bytes, Encoding.UTF8, true);
+        void Visit(string path)
+        {
+            var attributes = File.GetAttributes(path);
+            if ((attributes & FileAttributes.ReparsePoint) != 0) throw new IOException("Symbolic links are not supported in an updated installation.");
+            var directory = (attributes & FileAttributes.Directory) != 0;
+            writer.Write(Path.GetRelativePath(root, path).Replace('\\', '/'));
+            writer.Write(directory);
+            writer.Write((attributes & FileAttributes.ReadOnly) != 0);
+            if (OperatingSystem.IsWindows())
+            {
+                System.Security.AccessControl.FileSystemSecurity access = directory
+                    ? FileSystemAclExtensions.GetAccessControl(new DirectoryInfo(path), System.Security.AccessControl.AccessControlSections.Access)
+                    : FileSystemAclExtensions.GetAccessControl(new FileInfo(path), System.Security.AccessControl.AccessControlSections.Access);
+                writer.Write(access.GetSecurityDescriptorSddlForm(System.Security.AccessControl.AccessControlSections.Access));
+            }
+            else writer.Write((int)File.GetUnixFileMode(path));
+            if (directory)
+                foreach (var child in Directory.EnumerateFileSystemEntries(path).Order(StringComparer.Ordinal)) Visit(child);
+            else writer.Write(InstallationManifest.Hash(path));
+        }
+        Visit(root);
+        writer.Flush();
+        return Convert.ToHexString(SHA256.HashData(bytes.ToArray()));
+    }
+    private static void VerifySnapshot(string root, string? expected)
+    {
+        if (expected is null || Snapshot(root) != expected)
+            throw new IOException("Installation or staged user files changed since preparation, or the plan predates file snapshots. No stale user files will be installed; prepare the update again.");
     }
     private static void PreserveDirectoryAccess(string source, string destination)
     {
@@ -104,13 +142,20 @@ public static class UpdateTransaction
         var next = InstallationManifest.Read(plan.Stage);
         if (next.Version != plan.Version || next.Runtime != plan.Runtime) throw new IOException("Staged version/runtime changed.");
         next.Verify(plan.Stage, false);
+        VerifySnapshot(plan.Target, plan.ExpectedTargetTreeHash);
+        VerifySnapshot(plan.Stage, plan.ExpectedStageTreeHash);
         var movedOld = false; var movedNew = false;
         try
         {
             Receipt(plan, "applying");
+            cancellationToken.ThrowIfCancellationRequested();
             Directory.Move(plan.Target, plan.Backup); movedOld = true;
+            VerifySnapshot(plan.Backup, plan.ExpectedTargetTreeHash);
+            VerifySnapshot(plan.Stage, plan.ExpectedStageTreeHash);
             Directory.Move(plan.Stage, plan.Target); movedNew = true;
             await probe(plan.Target, cancellationToken);
+            VerifySnapshot(plan.Backup, plan.ExpectedTargetTreeHash);
+            VerifySnapshot(plan.Target, plan.ExpectedStageTreeHash);
             Receipt(plan, "installed");
         }
         catch (Exception)
