@@ -47,6 +47,9 @@ public static class CliJson
 }
 
 [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(IReadOnlyList<FirmwareDevice>))]
+[JsonSerializable(typeof(List<FirmwareTransfer>))]
+[JsonSerializable(typeof(IReadOnlyList<StorageReply>))]
 [JsonSerializable(typeof(ErrorReply))]
 [JsonSerializable(typeof(StateReply))]
 [JsonSerializable(typeof(ScheduledUninstallReply))]

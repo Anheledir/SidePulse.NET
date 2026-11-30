@@ -50,6 +50,7 @@ public static class DeviceTransport
 
     public static void Write(string path, LedProgram program)
     {
+        using var lease = DeviceWriteLease.Acquire(System.IO.Path.GetDirectoryName(Resolve(path))!);
         // Write to the existing virtual file. Atomic rename is unsuitable for the device filesystem.
         using var stream = new FileStream(Resolve(path), FileMode.Open, FileAccess.Write, FileShare.Read,
             4096, FileOptions.WriteThrough);
