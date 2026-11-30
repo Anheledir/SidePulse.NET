@@ -101,8 +101,8 @@ public sealed class HookRepairTests
     }
 
     [Theory]
-    [InlineData(false)] [InlineData(true)]
-    public void RecoveryNeverOverwritesManualEditsOrTrustsAModifiedRepairBackup(bool editBackup)
+    [InlineData("provider")] [InlineData("backup")] [InlineData("missing-backup")]
+    public void RecoveryNeverOverwritesManualEditsOrTrustsAModifiedRepairBackup(string changed)
     {
         using var fixture = new Fixture(AgentProvider.Claude, false);
         var before = File.ReadAllBytes(fixture.Target);
@@ -110,8 +110,13 @@ public sealed class HookRepairTests
         var manifest = Directory.GetFiles(fixture.Manifests, "*.json").Single();
         var journal = JsonNode.Parse(File.ReadAllBytes(manifest))!.AsObject();
         journal["PreviousInstalledHash"] = Convert.ToHexString(SHA256.HashData(before));
+        if (changed == "missing-backup")
+        {
+            journal["PreviousInstalledHash"] = "absent"; // Corrupt metadata must not make a missing backup look valid.
+            File.Delete(repair.Backup!);
+        }
+        else File.AppendAllText(changed == "backup" ? repair.Backup! : fixture.Target, " manual change");
         File.WriteAllText(manifest, journal.ToJsonString());
-        File.AppendAllText(editBackup ? repair.Backup! : fixture.Target, " manual change");
         var current = File.ReadAllBytes(fixture.Target);
         Assert.Throws<IOException>(() => fixture.Installation.RecoverRepair(fixture.Target, false));
         Assert.Equal(current, File.ReadAllBytes(fixture.Target));

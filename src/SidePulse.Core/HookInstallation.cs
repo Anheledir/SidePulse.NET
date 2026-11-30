@@ -184,7 +184,7 @@ public sealed class HookInstallation(string manifestDirectory)
         {
             var record = Load(target);
             if (record?.PreviousInstalledHash is null) return Status(target);
-            if (record.RepairBackup is null || new FileInfo(record.RepairBackup).LinkTarget is not null
+            if (record.RepairBackup is null || !File.Exists(record.RepairBackup) || new FileInfo(record.RepairBackup).LinkTarget is not null
                 || Hash(Read(record.RepairBackup)) != record.PreviousInstalledHash || new FileInfo(target).LinkTarget is not null)
                 throw new IOException("Repair backup is missing or modified. Recovery refused.");
             var hash = Hash(Read(target));
