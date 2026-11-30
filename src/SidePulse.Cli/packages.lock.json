@@ -47,7 +47,7 @@
           "Microsoft.Win32.SystemEvents": "6.0.0"
         }
       },
-      "sidepulse.core": {
+      "SidePulse.NET": {
         "type": "Project",
         "dependencies": {
           "System.Security.Cryptography.ProtectedData": "[11.0.0, )"
