@@ -1,7 +1,7 @@
 [
   {
     "name": "QRCoder",
-    "version": "1.8.1",
+    "version": "1.9.0",
     "license": "MIT",
     "authors": "Raffael Herrmann, Shane Krueger",
     "website": ""
@@ -43,7 +43,7 @@
   },
   {
     "name": "System.Security.Cryptography.ProtectedData",
-    "version": "10.0.13",
+    "version": "11.0.0",
     "license": "MIT",
     "authors": "Microsoft",
     "website": "https://dot.net/"
