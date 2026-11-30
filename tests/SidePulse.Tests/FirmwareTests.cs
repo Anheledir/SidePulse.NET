@@ -54,7 +54,11 @@ public sealed class FirmwareTests
                 cancellation.Cancel(); await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Firmware.Upgrade(device, package, false, token: cancellation.Token));
             }
             Assert.False(File.Exists(Path.Combine(root, "FIRMWARE.BIN")));
-            Assert.Equal("transferred-reconnect-to-confirm", (await Firmware.Upgrade(device, package, false)).State);
+            File.WriteAllText(Path.Combine(root, "LEDS.LED"), "off");
+            var transfer = Firmware.Upgrade(device, package, false);
+            Assert.Throws<IOException>(() => DeviceTransport.Write(root, new LedProgram("off")));
+            Assert.Equal("transferred-reconnect-to-confirm", (await transfer).State);
+            DeviceTransport.Write(root, new LedProgram("off"));
             Assert.Equal(package.Payload, File.ReadAllBytes(Path.Combine(root, "FIRMWARE.BIN")));
             File.WriteAllText(path, "app_version 1.1.16\nserial SPD-999999\n");
             await Assert.ThrowsAsync<IOException>(() => Firmware.Upgrade(device, package, false));
@@ -128,5 +132,32 @@ public sealed class FirmwareTests
     {
         SidePulse.Cli.MaintenanceArguments.Validate(["firmware", "upgrade", "--device", "C:\\SidePulse ü", "--file=sidepulse-dot-1.1.17-ota.zip", "--dry-run", "--json"]);
         Assert.Throws<ArgumentException>(() => SidePulse.Cli.MaintenanceArguments.Validate(["storage", "off", "--device=a", "--device=b"]));
+    }
+    [Fact]
+    public async Task Read2MeValidatesCompleteFirmwareAcknowledgement()
+    {
+        var symbols = new List<int>(); var statusReads = 0;
+        byte[] Read(int symbol)
+        {
+            if (symbol != 18) { symbols.Add(symbol); return new byte[512]; }
+            var data = new byte[64]; "READ2ME1"u8.CopyTo(data); data[8] = 1;
+            void U(int offset, uint value) => System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
+            U(40, 1024);
+            if (++statusReads > 1) { U(32, 7); U(50, 1); }
+            if (statusReads > 2)
+            {
+                var packet = symbols.Skip(7 + 6).Take(66).Chunk(2).Select(p => (byte)((p[0] << 4) | p[1])).ToArray();
+                data[9] = 3; data[11] = 2;
+                packet.AsSpan(1, 4).CopyTo(data.AsSpan(12)); U(16, 3); U(20, 3);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(44), 0xadad);
+            }
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(62), Read2Me.Crc(data.AsSpan(0, 62)));
+            var sector = new byte[512]; "<!--READ2ME1:"u8.CopyTo(sector.AsSpan(256));
+            Encoding.ASCII.GetBytes(Convert.ToHexString(data).ToLowerInvariant()).CopyTo(sector, 269); "-->\n"u8.CopyTo(sector.AsSpan(397));
+            return sector;
+        }
+        await Read2Me.Upload(Read, [1, 2, 3]);
+        Assert.Equal(3, statusReads);
+        Assert.Equal(7 + 6 + 66 + 6, symbols.Count);
     }
 }

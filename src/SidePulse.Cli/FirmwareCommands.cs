@@ -44,9 +44,14 @@ public sealed class FirmwareUpgradeCommand : AsyncCommand<FirmwareUpgradeSetting
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         // Verify every selected package/model before starting the first transfer.
         var plans = new List<(FirmwareDevice Device, FirmwarePackage Package)>();
+        var packages = new Dictionary<string, FirmwarePackage>(StringComparer.Ordinal);
         foreach (var device in devices)
         {
-            var package = await Firmware.LoadPackage(client, device.Product, settings.ReleaseVersion, settings.File, cancellationToken);
+            if (!packages.TryGetValue(device.Product, out var package))
+            {
+                package = await Firmware.LoadPackage(client, device.Product, settings.ReleaseVersion, settings.File, cancellationToken);
+                packages.Add(device.Product, package);
+            }
             await Firmware.Upgrade(device, package, true, settings.ReadOnly, cancellationToken);
             plans.Add((device, package));
         }

@@ -61,6 +61,7 @@ public static class UsbStorage
         foreach (var device in devices)
         {
             token.ThrowIfCancellationRequested();
+            var currentDevice = device;
             var status = usb.Status(device);
             if (action != "status")
             {
@@ -85,14 +86,14 @@ public static class UsbStorage
                         if (matches.Length == 1)
                         {
                             status = usb.Status(matches[0]);
-                            if (status == new StorageStatus(enabled, enabled, "READY")) { verified = true; break; }
+                            if (status == new StorageStatus(enabled, enabled, "READY")) { currentDevice = matches[0]; verified = true; break; }
                         }
                         await Task.Delay(200, token);
                     } while (watch.Elapsed < TimeSpan.FromSeconds(8));
                     if (!verified) throw new IOException("Setting saved; USB reconnect was not verified. Check status after reconnecting the Dot.");
                 }
             }
-            results.Add(new(device.Serial, $"usb:{device.Bus}:{device.Address}", status.Saved, status.Active, status.State));
+            results.Add(new(currentDevice.Serial, $"usb:{currentDevice.Bus}:{currentDevice.Address}", status.Saved, status.Active, status.State));
         }
         return results;
     }
