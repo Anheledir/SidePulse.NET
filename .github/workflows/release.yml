@@ -6,13 +6,18 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-preparation
   cancel-in-progress: false
 jobs:
   validate:
+    # GitHub restricts draft visibility to push-capable credentials. This job only reads releases.
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      mode: ${{ steps.preflight.outputs.mode }}
+      release_run: ${{ steps.preflight.outputs.release_run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -36,10 +41,21 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('version=' + version + '\n')
           PY
+      - name: Refuse published versions and identify resumable drafts
+        id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_COMMIT: ${{ github.sha }}
+          RELEASE_RUN: ${{ github.run_id }}
+        run: python3 scripts/prepare_release.py --preflight
   build:
+    if: needs.validate.outputs.mode == 'new'
     needs: validate
     uses: ./.github/workflows/dotnet-ci.yml
   draft:
+    if: always() && needs.validate.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') && needs.validate.outputs.mode != 'complete'
     needs: [validate, build]
     runs-on: ubuntu-latest
     permissions:
@@ -53,7 +69,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_RUN: ${{ github.run_id }}
+          RELEASE_RUN: ${{ needs.validate.outputs.release_run }}
         run: |
           gh run download "$RELEASE_RUN" --pattern 'spn-*-preview' --dir release-input
           mkdir release-files
@@ -66,9 +82,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_VERSION: ${{ needs.validate.outputs.version }}
           RELEASE_COMMIT: ${{ github.sha }}
+          RELEASE_RUN: ${{ needs.validate.outputs.release_run }}
         run: |
-          flags=()
-          RELEASE_TAG="v$RELEASE_VERSION"
-          if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$RELEASE_TAG" --target "$RELEASE_COMMIT" --draft --title "SidePulse.NET $RELEASE_VERSION" --notes-file "docs/releases/$RELEASE_VERSION.md" "${flags[@]}" release-files/*
+          python3 scripts/prepare_release.py --directory release-files
           echo "Release draft prepared. Review downloads, notes and acceptance before publishing." >> "$GITHUB_STEP_SUMMARY"

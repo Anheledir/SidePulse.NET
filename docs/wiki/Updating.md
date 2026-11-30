@@ -59,8 +59,19 @@ the backup directory manually before the CLI can run again.
 
 Unknown user-added files are copied into the new directory unless they collide
 with a new application-owned file. Existing directory access permissions and access
-permissions on user-added files are preserved. Avoid editing the installation
-during updating.
+permissions on user-added files are preserved. Preparation records content and access
+permission fingerprints of the current and staged trees, including empty directories.
+Apply checks both again under the update lock before renaming anything. Additions,
+equal-size edits, deletions, permission changes or altered staged copies refuse the
+swap and preserve the current directory; stop writers and prepare again. Plans from
+older versions without fingerprints are refused rather than assumed safe.
+
+The helper checks again after moving the old directory to its backup and after the
+startup probe. Detected changes during that interval trigger rollback. A modified
+replacement is retained under `workspace/failed-package`; edits there are not silently
+merged into the restored installation. Writers must remain stopped throughout the
+transaction: file fingerprints cannot freeze arbitrary external processes or their
+already-open handles. Inspect both retained trees after a failure.
 Phone links, profiles and hooks normally live outside it and are not changed.
 The complete old installation and temporary download/helper workspace are retained
 for recovery. Once installation is confirmed and no helper is running, these
@@ -68,12 +79,30 @@ paths may be removed manually to reclaim space. Failed updates preserve evidence
 
 ## Publishing
 
-The Release workflow runs on `vVERSION` tags or manual dispatch on such a tag.
-The tag must match the project version. It reuses all three native CI jobs and
-self-contained smoke checks, collects all six archives, writes `SHA256SUMS`, uploads
-a draft release and only then publishes it. Hyphenated versions are prereleases.
-No release or tag is created simply by adding this workflow to a branch. Existing
-release tags are not overwritten. Review the release notes/assets after publishing.
+The Prepare release workflow accepts matching `vVERSION` tags or manual dispatch on
+`main`. The project version and matching `docs/releases/VERSION.md` are required.
+It builds/tests all three native platforms and verifies all six runtime archives.
+**Publication stays manual:** preparation creates an unpublished draft; it never
+publishes a release or rewrites an existing tag.
+
+All preparation runs share one non-cancelling concurrency group, including tag and
+manual-dispatch runs. Preflight refuses any already-published version before building,
+even if an extra draft has the same tag. Use a new project version and matching notes.
+An existing draft must match its commit, notes, prerelease flag and recorded asset
+inventory. Complete drafts are reused without rebuilding or replacing anything.
+Partial drafts resume only missing uploads from their original workflow artifacts;
+accepted uploads are reconciled by SHA-256/size instead of replayed or overwritten.
+If those artifacts expired, preserve/review the draft and choose a new version rather
+than mixing rebuilt binaries into it. Conflicting metadata/assets or multiple drafts
+are refused. Do not publish manually while a preparation workflow is still running;
+GitHub does not offer an atomic draft-state condition on an asset upload.
+
+The hidden release-plan comment records the originating run, commit and seven asset
+digests. Do not edit it during preparation. Legacy drafts without that provenance
+require explicit review. The existing extra beta.2 draft was inspected and retained
+because its archive hashes differ from the published beta.2; see
+[the audit](../reviews/release-draft-2026-11-30.md). Neither public beta nor its assets
+or tags were changed.
 
 `update status --json` always exposes the same lower-camel-case fields: `state`,
 `version`, `target`, `backup`, `workspace`, `error`, and `receipt`. Missing values
