@@ -27,6 +27,15 @@ COMMANDS = [
 
 def normalize(value, executable):
     if isinstance(value, dict):
+        # This reviewed notice is appended with the new protocol implementation.
+        # Preserve exact comparison of all pre-existing notice text and fields.
+        if set(value) == {'name', 'text'} and value['name'].endswith('NOTICE.md') and value['text']:
+            marker = '\n## Storage and firmware protocols (2026-11-30)\n'
+            notice = (Path(__file__).resolve().parents[1] / 'NOTICE.md').read_text(encoding='utf-8')
+            if marker in notice:
+                appendix = marker + notice.split(marker, 1)[1]
+                if value['text'].endswith(appendix):
+                    value = dict(value, text=value['text'][:-len(appendix)])
         # Explicit reviewed dependency upgrades change inventory values, not its schema.
         # Keep all other fields and all unlisted version changes under exact comparison.
         transitions = {('QRCoder', '1.8.1'): '1.9.0',

@@ -1,11 +1,50 @@
 """Exercise published CLI, local hooks and a simulated device without hardware."""
 import json
+import hashlib
+import zipfile
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
+
+
+def firmware_checks(exe, environment):
+    with tempfile.TemporaryDirectory(prefix='SidePulse firmware ü ') as directory:
+        root = Path(directory)
+        device = root / 'device'
+        device.mkdir()
+        (device / 'STATUS.TXT').write_text('app_version 1.1.16\nserial SPD-000123\n', encoding='utf-8')
+        payload = bytes(range(256)) * 3
+        files = {'FIRMWARE.BIN': payload,
+                 'README.txt': b'SidePulse Dot firmware update - version 1.1.17\n',
+                 'RELEASE_NOTES.txt': b'Smoke fixture\n'}
+        files['SHA256SUMS.txt'] = '\n'.join(hashlib.sha256(data).hexdigest() + '  ' + name for name, data in files.items()).encode()
+        package = root / 'sidepulse-dot-1.1.17-ota.zip'
+        with zipfile.ZipFile(package, 'w') as archive:
+            for name, data in files.items():
+                archive.writestr(name, data)
+        env = dict(environment, SIDEPULSE_NET_HOME=str(root / 'config'))
+        def invoke(*args, success=True):
+            response = subprocess.run([exe, *args, '--json'], env=env, capture_output=True, text=True, timeout=25)
+            assert (response.returncode == 0) == success, (args, response.stdout, response.stderr)
+            return json.loads(response.stdout if success else response.stderr)
+        version = invoke('firmware', 'version', '--device', str(device))
+        assert version[0]['Serial'] == 'SPD-000123'
+        result = invoke('firmware', 'upgrade', '--device', str(device), '--file', str(package), '--dry-run')
+        assert result[0]['State'] == 'verified' and result[0]['DryRun']
+        assert not (device / 'FIRMWARE.BIN').exists() and not (root / 'config').exists()
+        for option in ('--dryrun', '--dry-run=false', '--file='):
+            invoke('firmware', 'upgrade', '--device', str(device), option, success=False)
+            assert not (device / 'FIRMWARE.BIN').exists()
+        invoke('storage', 'status', '--unknown', success=False)
+        result = invoke('firmware', 'upgrade', '--device', str(device), '--file', str(package))
+        assert result[0]['State'] == 'transferred-reconnect-to-confirm'
+        assert (device / 'FIRMWARE.BIN').read_bytes() == payload
+        (device / 'STATUS.TXT').write_text('app_version 1.1.18\nserial SPD-000123\n', encoding='utf-8')
+        invoke('firmware', 'upgrade', '--device', str(device), '--file', str(package), success=False)
+        assert (device / 'FIRMWARE.BIN').read_bytes() == payload
 
 
 def main():
@@ -18,6 +57,7 @@ def main():
         assert result.returncode == 0, (args, result.stdout, result.stderr)
         return result
 
+    firmware_checks(exe, child_env)
     version = run('--version').stdout
     assert version and version == run('-v').stdout
     assert run('--version', '--quiet').stdout == ''

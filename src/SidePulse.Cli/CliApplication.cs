@@ -24,6 +24,8 @@ internal static class CliApplication
             return command;
         }
         args = Normalize(args);
+        try { MaintenanceArguments.Validate(args); }
+        catch (Exception ex) { return TerminalMode.Error(ex); }
         using var logOutput = HostLogs.Redirect(args);
         var app = new CommandApp();
         app.Configure(config =>
@@ -80,6 +82,13 @@ internal static class CliApplication
                 links.AddCommand<RemovePhoneCommand>("remove").WithDescription("Remove a local phone link.");
             });
             config.AddCommand<DoctorCommand>("doctor").WithDescription("Check local setup without sending to devices or the network.");
+            config.AddCommand<StorageCommand>("storage").WithDescription("Show or save Dot USB storage on/off settings.");
+            config.AddBranch("firmware", firmware =>
+            {
+                firmware.SetDescription("Inspect and update device firmware using verified official OTA packages.");
+                firmware.AddCommand<FirmwareVersionCommand>("version");
+                firmware.AddCommand<FirmwareUpgradeCommand>("upgrade");
+            });
             config.AddCommand<DevicesCommand>("devices").WithDescription("List mounted SidePulse devices.");
             config.AddCommand<StateCommand>("state").WithDescription("Display an agent state on USB or iPhone.");
             config.AddCommand<WriteCommand>("write").WithDescription("Send a raw LED program with firmware envelope checks.");
@@ -110,7 +119,7 @@ internal static class CliApplication
                 return TerminalMode.Error(exception);
             });
         });
-        try { return session ? new ShellSession((command, token) => app.Run(Normalize(command), token)).Run(args) : app.Run(args); }
+        try { return session ? new ShellSession((command, token) => { var normalized = Normalize(command); MaintenanceArguments.Validate(normalized); return app.Run(normalized, token); }).Run(args) : app.Run(args); }
         catch (Exception ex) { return TerminalMode.Error(ex); }
     }
 }

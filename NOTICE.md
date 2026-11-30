@@ -75,3 +75,15 @@ All seven resolved runtime packages, including transitive packages, appear in
 `about credits` / `about licenses`. Self-contained runtime notices are additionally
 included by CI under `third-party/dotnet`. No affiliate relationship is implied;
 manufacturer links are ordinary URLs.
+
+## Storage and firmware protocols (2026-11-30)
+
+`Firmware.cs`, `UsbStorage.cs` and `Read2Me.cs` adapt the package validation,
+SPS1/SPI1 USB messages and READ2ME v1 protocol described by upstream
+`src/sidepulse/firmware.py`, `usb_control.py`, `storage.py`, and
+`_vendor/read2me.py` at `4ebe1a3849c8098b87e7ef9436d9d2f875df8e46`.
+Copyright (c) 2026 Peter Kuhar, MIT; the license is retained in
+`third-party/inteliwear-sidepulse/LICENSE`. Windows aligned uncached I/O and
+SPN command integration are implemented here. Firmware images are downloaded
+from the official upstream repository or supplied by the user; none are embedded.
+libusb is an optional externally installed Linux/macOS component, not bundled.

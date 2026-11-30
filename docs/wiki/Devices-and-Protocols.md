@@ -39,3 +39,76 @@ A later migration or relay feature must preserve source machine identity.
 
 Protocol fixtures should be derived from the pinned upstream source revision and
 redacted captures, with attribution recorded alongside them.
+
+## Firmware updates
+
+```text
+spn firmware version --json
+spn firmware upgrade --device E:\ --dry-run
+spn firmware upgrade --device E:\
+spn firmware upgrade --device E:\ --release-version 1.1.17
+spn firmware upgrade --device E:\ --file sidepulse-dot-1.1.17-ota.zip
+spn firmware upgrade --device E:\ --read-only
+spn firmware upgrade --all --dry-run
+```
+
+`--release-version` selects firmware; SPN reserves `--version` for its own version.
+The default source is the official `inteliwear/sidepulse` firmware directory.
+Downloads and expanded packages are limited to 4 MiB. SPN checks the published
+ZIP SHA-256, every embedded file checksum, archive layout, package/model/version,
+connected device identity and downgrade protection before writing. SHA-256 detects
+corruption; these packages do not provide an independent publisher signature.
+Local ZIPs are checked against their internal checksums and model/version header.
+
+Dry-run validates without creating device files or changing storage preferences.
+Unknown or repeated maintenance options fail before hardware access. Multiple
+devices require explicit selection or `--all`; all packages are verified first.
+Stop the SPN host and other LED writers before upgrading. SPN serializes its own
+file writes and holds the device lock for ten seconds after sending firmware.
+A transferred image is **not** confirmed installation: keep connected, then
+reconnect and run `firmware version` to verify the installed version. Failed or
+ambiguous transfers are never automatically replayed.
+
+Writable mounted Dot and Pro updates use a flushed `FIRMWARE.BIN` file on all
+platforms, including Windows. A read-only **Pro** can use `--read-only` on Windows:
+SPN reads aligned 512-byte sectors of `setup.html` with `FILE_FLAG_NO_BUFFERING`,
+probes exact symbol delivery, and validates chunk/completion acknowledgements and
+CRC. It refuses other sector sizes and cached/aggregated reads before uploading.
+This Windows hardware path still needs physical-device acceptance; unit and CI
+checks do not prove that a particular Windows storage stack supports it. The
+read-only channel is currently Windows-only. Dot firmware requires writable storage.
+
+## Dot USB storage
+
+```text
+spn storage status --json
+spn storage off --device SPD-000006
+spn storage on --device SPD-000006
+spn storage on --device SPD-000006 --reconnect
+```
+
+Requires Dot firmware supporting SPI1/SPS1. Select by production serial or
+`usb:BUS:ADDRESS`. Pro does not support this setting. `Saved` is the persisted
+preference; `Active` is the current USB configuration. `on/off` saves the setting
+and verifies acknowledgement. Safely eject any mounted Dot drive, then unplug and
+reconnect to apply it. `--reconnect` can enable storage when it is already inactive;
+it refuses to detach active storage. Unlike upstream macOS/Linux, SPN does not yet
+automatically eject a mounted drive. No filesystem is forcibly unmounted.
+
+USB control currently supports Linux/macOS with externally installed libusb 1.0.
+Linux needs permission for VID `1a86`, PID `fe10`; macOS can use Homebrew libusb.
+Windows Dot storage control is rejected **before** loading a native backend:
+libusb's UsbDk backend captures the entire device on open and detaches it from
+Windows PnP/storage drivers, even for a status query. SPN must not do that to a
+mounted drive. Keep the normal mass-storage driver; do not replace it with
+WinUSB/Zadig. A safe Windows control backend remains open in #82. Mounted Windows firmware
+updates and the Windows read-only Pro channel do not require libusb/UsbDk.
+SPN never installs drivers, claims interfaces, detaches kernel drivers, or resets
+arbitrary USB devices.
+
+`firmware version` also discovers storage-disabled Dots when USB access is available.
+A USB-selected Dot upgrade requires a unique production serial. SPN temporarily
+enables storage, verifies the reconnected serial/version, restores the saved
+storage-off preference **before** sending image bytes, and matches the mounted drive.
+If storage preparation fails, no firmware bytes are sent. Read the error and check
+`storage status` before retrying. Hardware acceptance for these paths remains open.

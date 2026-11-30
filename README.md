@@ -156,3 +156,19 @@ host first and confirm `installed` before restarting it. See
 publish a release. A matching version tag or manual Prepare release run on `main`
 builds and verifies six archives, then creates an unpublished release draft.
 Publishing the reviewed draft is a separate explicit release action.
+
+### Device storage and firmware
+
+```text
+spn storage status --json
+spn storage off --device SPD-000006
+spn firmware version --json
+spn firmware upgrade --device E:\ --dry-run
+spn firmware upgrade --device E:\
+```
+
+Firmware packages are verified against checksums and the device model/version.
+Windows read-only Pro updates use `--read-only`; raw Dot USB control currently
+supports Linux/macOS with system libusb. A safe Windows USB backend remains open. Storage on/off saves the preference; safely eject and
+reconnect to apply it. See [device protocols](docs/wiki/Devices-and-Protocols.md)
+for prerequisites, transfer semantics and hardware acceptance limits.

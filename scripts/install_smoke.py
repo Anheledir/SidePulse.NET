@@ -10,6 +10,20 @@ import tempfile
 import time
 
 
+def remove_tree(path, timeout=10):
+    # Windows can retain an executable image lock briefly after its process exits.
+    # Retry only sharing/lock violations, and preserve permanent failures.
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            shutil.rmtree(path)
+            return
+        except OSError as error:
+            if getattr(error, 'winerror', None) not in (32, 33) or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.1)
+
+
 def main(executable):
     source = Path(executable).resolve()
     if os.name == 'nt' and os.environ.get('SIDEPULSE_INSTALL_SYSTEM_TESTS') != '1':
@@ -76,7 +90,7 @@ def main(executable):
             assert Path(registration['Backup']).read_bytes() == original_profile
             assert profile.read_text().count('# >>> SidePulse.NET PATH >>>') == 1
             profile.write_bytes(profile.read_bytes() + b'# Added after installation\n')
-        shutil.rmtree(download)
+        remove_tree(download)
         unrelated = root / 'unrelated working directory'
         unrelated.mkdir()
         fresh_env = dict(env)
@@ -117,13 +131,8 @@ def main(executable):
             assert Path(registration['Backup']).exists()
         else:
             assert user_path() == original_path, 'User PATH or its registry type was not restored exactly'
-        # Give the detached Windows helper time to close its executable before cleanup.
-        for attempt in range(100):
-            try:
-                shutil.rmtree(job)
-                break
-            except PermissionError:
-                time.sleep(0.1)
+        # Result publication can precede the detached helper releasing its image.
+        remove_tree(job)
         print('Single-file offline resources, install/PATH preview, conflicts, idempotence, stable hooks and owned uninstall passed.')
 
 
