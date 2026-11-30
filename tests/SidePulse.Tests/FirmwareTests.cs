@@ -160,4 +160,11 @@ public sealed class FirmwareTests
         Assert.Equal(3, statusReads);
         Assert.Equal(7 + 6 + 66 + 6, symbols.Count);
     }
+    [Fact]
+    public async Task WindowsStorageStatusCannotInitializeACapturingBackend()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var error = await Assert.ThrowsAsync<PlatformNotSupportedException>(() => UsbStorage.Execute("status", null, false));
+        Assert.Contains("safe Windows control backend", error.Message);
+    }
 }

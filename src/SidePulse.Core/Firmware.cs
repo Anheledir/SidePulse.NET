@@ -69,6 +69,7 @@ public static class Firmware
                     result.Add(new($"usb:{dot.Bus}:{dot.Address}", "dot", dot.Version, dot.Serial));
         }
         catch (DllNotFoundException) { }
+        catch (PlatformNotSupportedException) { }
         catch (IOException) when (result.Count > 0) { }
         if (result.Count == 0) throw new IOException("No mounted SidePulse found. Select its drive with --device.");
         return result;

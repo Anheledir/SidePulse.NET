@@ -109,20 +109,21 @@ internal sealed class DotUsb : IDisposable
         NativeLibrary.SetDllImportResolver(typeof(DotUsb).Assembly, (name, assembly, path) =>
         {
             if (name != "spn-libusb") return IntPtr.Zero;
-            var names = OperatingSystem.IsWindows() ? new[] { "libusb-1.0.dll" } : OperatingSystem.IsMacOS() ? new[] { "libusb-1.0.dylib", "/opt/homebrew/lib/libusb-1.0.dylib", "/usr/local/lib/libusb-1.0.dylib" } : new[] { "libusb-1.0.so.0", "libusb-1.0.so" };
+            var names = OperatingSystem.IsMacOS() ? new[] { "libusb-1.0.dylib", "/opt/homebrew/lib/libusb-1.0.dylib", "/usr/local/lib/libusb-1.0.dylib" } : new[] { "libusb-1.0.so.0", "libusb-1.0.so" };
             foreach (var candidate in names) if (NativeLibrary.TryLoad(candidate, assembly, path, out var handle)) return handle;
-            throw new DllNotFoundException("Dot USB control requires libusb 1.0. On Windows install UsbDk and libusb with UsbDk support; keep the mass-storage driver installed.");
+            throw new DllNotFoundException("Dot USB control requires system libusb 1.0 on Linux/macOS.");
         });
     }
-    public DotUsb() => context = SharedContext.Value;
+    public DotUsb()
+    {
+        // UsbDk opens detach the complete device from the Windows PnP/storage stack.
+        // Even a status probe must not capture a mounted disk. Never initialize that backend.
+        if (OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Dot USB storage control currently supports Linux/macOS only. A safe Windows control backend is pending; mounted firmware upgrades remain available.");
+        context = SharedContext.Value;
+    }
     private static IntPtr CreateContext()
     {
         Check(Init(out var context));
-        try
-        {
-            if (OperatingSystem.IsWindows()) Check(SetOption(context, 1)); // LIBUSB_OPTION_USE_USBDK
-        }
-        catch { Exit(context); throw; }
         return context;
     }
     public IReadOnlyList<DotUsbDevice> Discover()
@@ -181,14 +182,12 @@ internal sealed class DotUsb : IDisposable
     }
     private static void Check(long result)
     {
-        if (result < 0) throw new IOException($"Dot USB request failed ({result}). Check permissions, libusb/UsbDk installation and firmware. Do not replace the mass-storage driver.");
+        if (result < 0) throw new IOException($"Dot USB request failed ({result}). Check permissions, libusb installation and firmware.");
     }
     // Keep one context for the process lifetime: repeated libusb_exit can hang on macOS.
     // All device handles and enumeration lists are still released after each operation.
     public void Dispose() { }
     [DllImport("spn-libusb", EntryPoint = "libusb_init", CallingConvention = CallingConvention.Cdecl)] private static extern int Init(out IntPtr context);
-    [DllImport("spn-libusb", EntryPoint = "libusb_exit", CallingConvention = CallingConvention.Cdecl)] private static extern void Exit(IntPtr context);
-    [DllImport("spn-libusb", EntryPoint = "libusb_set_option", CallingConvention = CallingConvention.Cdecl)] private static extern int SetOption(IntPtr context, int option);
     [DllImport("spn-libusb", EntryPoint = "libusb_get_device_list", CallingConvention = CallingConvention.Cdecl)] private static extern IntPtr GetList(IntPtr context, out IntPtr list);
     [DllImport("spn-libusb", EntryPoint = "libusb_free_device_list", CallingConvention = CallingConvention.Cdecl)] private static extern void FreeList(IntPtr list, int unref);
     [DllImport("spn-libusb", EntryPoint = "libusb_get_device_descriptor", CallingConvention = CallingConvention.Cdecl)] private static extern int GetDescriptor(IntPtr device, [Out] byte[] descriptor);

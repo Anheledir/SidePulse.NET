@@ -86,4 +86,4 @@ Copyright (c) 2026 Peter Kuhar, MIT; the license is retained in
 `third-party/inteliwear-sidepulse/LICENSE`. Windows aligned uncached I/O and
 SPN command integration are implemented here. Firmware images are downloaded
 from the official upstream repository or supplied by the user; none are embedded.
-libusb and UsbDk are optional externally installed components, not bundled.
+libusb is an optional externally installed Linux/macOS component, not bundled.

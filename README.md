@@ -168,7 +168,7 @@ spn firmware upgrade --device E:\
 ```
 
 Firmware packages are verified against checksums and the device model/version.
-Windows read-only Pro updates use `--read-only`; raw Dot USB control requires
-libusb and, on Windows, UsbDk. Storage on/off saves the preference; safely eject and
+Windows read-only Pro updates use `--read-only`; raw Dot USB control currently
+supports Linux/macOS with system libusb. A safe Windows USB backend remains open. Storage on/off saves the preference; safely eject and
 reconnect to apply it. See [device protocols](docs/wiki/Devices-and-Protocols.md)
 for prerequisites, transfer semantics and hardware acceptance limits.
