@@ -8,11 +8,11 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/Anheledir/SidePulse.NET</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <GenerateDocumentationFile Condition="'$(SidePulsePack)' == 'true'">true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);1591</NoWarn>
-    <IncludeSymbols>true</IncludeSymbols>
+    <IncludeSymbols Condition="'$(SidePulsePack)' == 'true'">true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <DebugType>portable</DebugType>
+    <DebugType Condition="'$(SidePulsePack)' == 'true'">portable</DebugType>
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../samples/SidePulse.Consumer/README.md" Pack="true" PackagePath="/" />

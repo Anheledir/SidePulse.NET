@@ -17,8 +17,11 @@ def main():
         feed = work / 'feed'
         consumer = work / 'consumer'
         shutil.copytree(root / 'samples/SidePulse.Consumer', consumer, ignore=shutil.ignore_patterns('bin', 'obj'))
-        subprocess.run(['dotnet', 'pack', str(root / 'src/SidePulse.Core'), '-c', 'Release',
-                        '--no-restore', '-o', str(feed)], check=True)
+        project = str(root / 'src/SidePulse.Core')
+        build_args = ['--artifacts-path', str(work / 'build'), '-p:SidePulsePack=true']
+        subprocess.run(['dotnet', 'restore', project, '--locked-mode', *build_args], check=True)
+        subprocess.run(['dotnet', 'pack', project, '-c', 'Release', '--no-restore',
+                        '-o', str(feed), *build_args], check=True)
         config = ET.Element('configuration')
         sources = ET.SubElement(config, 'packageSources')
         ET.SubElement(sources, 'clear')
