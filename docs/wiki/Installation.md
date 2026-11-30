@@ -113,3 +113,7 @@ measured smaller executable incurred additional startup CPU cost and did not
 reduce the gzip download. See the repository's
 [startup report](https://github.com/Anheledir/SidePulse.NET/blob/main/docs/performance/2026-10-26-startup.md) for numbers, limits and
 reproduction; Native AOT/trimming remains a separate investigation.
+
+After adopting a portable executable into a permanent directory, use `spn agents repair --dry-run`
+to inspect existing managed hooks, stop the host, then apply with `spn agents repair --apply`.
+See [integration path repair and recovery](Agent-Integrations.md#repair-paths-after-moving-or-installing-spn).

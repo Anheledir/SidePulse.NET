@@ -107,6 +107,7 @@ internal static class CliApplication
             {
                 agents.SetDescription("Set up Copilot, Codex, Claude Code, Kiro and OpenCode lifecycle integrations.");
                 agents.AddCommand<AgentsListCommand>("list");
+                agents.AddCommand<AgentRepairCommand>("repair").WithDescription("Preview or repair owned hook paths without changing trust settings.");
                 agents.AddCommand<AgentInstallCommand>("install");
                 agents.AddCommand<AgentStatusCommand>("status");
                 agents.AddCommand<AgentUninstallCommand>("uninstall");
