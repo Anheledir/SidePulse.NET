@@ -27,6 +27,13 @@ COMMANDS = [
 
 def normalize(value, executable):
     if isinstance(value, dict):
+        # Explicit reviewed dependency upgrades change inventory values, not its schema.
+        # Keep all other fields and all unlisted version changes under exact comparison.
+        transitions = {('QRCoder', '1.8.1'): '1.9.0',
+                       ('System.Security.Cryptography.ProtectedData', '10.0.13'): '11.0.0'}
+        if set(value) == {'Name', 'Version', 'License', 'Authors', 'Website'}:
+            value = dict(value)
+            value['Version'] = transitions.get((value['Name'], value['Version']), value['Version'])
         return {key: normalize(item, executable) for key, item in value.items()}
     if isinstance(value, list):
         return [normalize(item, executable) for item in value]
