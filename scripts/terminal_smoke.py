@@ -70,6 +70,19 @@ def main(executable):
                         self.process.kill()
                     os.close(self.master)
 
+        setup = Terminal(['setup'])
+        try:
+            setup.until('Preview first state')
+            setup.send(b'\x1b[B' * 4 + b'\r')
+            setup.until('Completed: state working')
+            assert not (root / 'config').exists()
+            setup.until('First-run setup')
+            setup.send(b'\x1b')
+            setup.until('Quit')
+            setup.send(b'\x03')
+        finally:
+            setup.finish()
+
         menu = Terminal([])
         try:
             menu.until('Host: not connected')

@@ -117,3 +117,10 @@ reproduction; Native AOT/trimming remains a separate investigation.
 After adopting a portable executable into a permanent directory, use `spn agents repair --dry-run`
 to inspect existing managed hooks, stop the host, then apply with `spn agents repair --apply`.
 See [integration path repair and recovery](Agent-Integrations.md#repair-paths-after-moving-or-installing-spn).
+
+Run `spn setup` in an interactive terminal, or open **Settings → First-run setup**.
+Choose installation with an optional user PATH change or keep the executable portable.
+The installer shows its destination and planned changes before confirmation.
+Pair a phone or choose an existing phone or mounted device as your preferred output.
+Preview the Working state and confirm separately when you want to send it. Setup
+can be revisited, and leaving it preserves choices you already confirmed.
