@@ -45,7 +45,7 @@ public sealed class DevicesCommand : Command<DevicesSettings>
 public class TargetSettings : CommandSettings
 {
     [CommandOption("--device <PATH>")]
-    [Description("Mounted directory or existing LEDS.LED path. Auto uses one USB device, then the saved default phone.")]
+    [Description("Mounted directory, LEDS.LED path, or @device alias. Auto uses one USB device, then the saved default phone.")]
     public string? Device { get; init; }
     [CommandOption("--token-env <NAME>")]
     [Description("Environment variable holding an iPhone push token. Selects phone delivery.")]
@@ -66,22 +66,49 @@ public class TargetSettings : CommandSettings
 public static class Delivery
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
-    public static async Task Send(TargetSettings settings, LedProgram program, CancellationToken cancellationToken, Preferences? preferences = null)
+    public static string? ModelDevice(TargetSettings settings, Preferences preferences)
+        => DeviceAliases.Expand(settings.Device ?? (settings.Phone is null && settings.TokenEnvironment is null ? preferences.Device : null));
+
+    public static OutputTarget Resolve(TargetSettings settings, Preferences preferences, bool inspect = false)
     {
-        if (settings.DryRun) return;
-        var target = (preferences ?? PreferenceStore.Default.Read()).ResolveOutput(settings.Device, settings.Phone, settings.TokenEnvironment,
-            DeviceTransport.Discover, () => File.Exists(LinkStore.DefaultPath) ? PhoneStores.Open().List() : []);
+        var explicitTarget = settings.Device is not null || settings.Phone is not null || settings.TokenEnvironment is not null;
+        return OutputTarget.Resolve(DeviceAliases.Expand(explicitTarget ? settings.Device : preferences.Device),
+            explicitTarget ? settings.Phone : preferences.Phone, settings.TokenEnvironment, DeviceTransport.Discover,
+            () => File.Exists(LinkStore.DefaultPath)
+                ? (inspect ? PhoneStores.Open().Inspect() : PhoneStores.Open().List())
+                : []);
+    }
+
+    public static async Task<bool> Send(TargetSettings settings, LedProgram program, CancellationToken cancellationToken,
+        Preferences? preferences = null, bool host = false, string? onlyTarget = null, Action<string>? observeTarget = null)
+    {
+        if (settings.DryRun) return true;
+        var target = Resolve(settings, preferences ?? PreferenceStore.Default.Read());
         var client = new SidePulseClient(Http, Path.Combine(Path.GetDirectoryName(LinkStore.DefaultPath)!, "device-locks"));
-        if (target.Transport is not (OutputTransport.Phone or OutputTransport.TokenEnvironment))
+        if (target.Transport == OutputTransport.Device)
         {
-            await client.SendToDeviceAsync(target.Value, program, cancellationToken);
-            return;
+            var file = DeviceTransport.Resolve(target.Value);
+            var identity = OperatingSystem.IsWindows() ? file.ToUpperInvariant() : file;
+            return await Send("device:" + identity,
+                token => client.SendToDeviceAsync(file, program, token), cancellationToken);
         }
-        var token = target.Transport == OutputTransport.Phone
+        var rawToken = target.Transport == OutputTransport.Phone
             ? PhoneStores.Open().Get(target.Value).Token
             : Environment.GetEnvironmentVariable(target.Value);
-        if (string.IsNullOrWhiteSpace(token)) throw new ArgumentException("The selected token environment variable is empty.");
-        await client.SendToPhoneAsync(token, program, cancellationToken);
+        if (string.IsNullOrWhiteSpace(rawToken)) throw new ArgumentException("The selected token environment variable is empty.");
+        var normalized = PhoneTokens.Normalize(rawToken);
+        return await Send("phone:" + normalized,
+            token => client.SendToPhoneAsync(normalized, program, token), cancellationToken);
+
+        async Task<bool> Send(string identity, Func<CancellationToken, Task> send, CancellationToken token)
+        {
+            var key = OutputPriority.Hash(identity);
+            if (onlyTarget is not null && key != onlyTarget) return true;
+            observeTarget?.Invoke(key);
+            var sent = await OutputPriority.Send(key, host, send, token);
+            if (!host) await HostControl.NotifyManualOutput(key);
+            return sent;
+        }
     }
     public static void Receipt(TargetSettings settings, LedProgram program)
     {
@@ -114,7 +141,7 @@ public sealed class StateCommand : AsyncCommand<StateSettings>
         if (settings.NoProfile && settings.Profile is not null) throw new ArgumentException("Choose --profile or --no-profile.");
         var preferences = PreferenceStore.Default.Read();
         var profile = settings.NoProfile ? null : settings.Profile ?? preferences.Profile;
-        var program = AnimationLibrary.WithBrightness(AnimationLibrary.ResolveProfile(profile, settings.Model ?? preferences.Model, settings.Device ?? preferences.Device)[settings.State], settings.Brightness ?? (preferences.Brightness == 100 ? null : preferences.Brightness));
+        var program = AnimationLibrary.WithBrightness(AnimationLibrary.ResolveProfile(profile, settings.Model ?? preferences.Model, (profile is null || settings.Model is not null || preferences.Model is not null ? null : Delivery.ModelDevice(settings, preferences)))[settings.State], settings.Brightness ?? (preferences.Brightness == 100 ? null : preferences.Brightness));
         await Delivery.Send(settings, program, cancellationToken, preferences);
         Delivery.Receipt(settings, program);
         return 0;

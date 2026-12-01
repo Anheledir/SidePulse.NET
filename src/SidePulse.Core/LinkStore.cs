@@ -65,7 +65,11 @@ public sealed class LinkStore(string path, ISecretProtector protector)
         try
         {
             if (new FileInfo(fullPath).Length > MaximumBytes) throw new InvalidDataException();
-            plaintext = protector.Unprotect(File.ReadAllBytes(fullPath));
+            using var input = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            if (input.Length > MaximumBytes) throw new InvalidDataException();
+            var ciphertext = new byte[(int)input.Length];
+            input.ReadExactly(ciphertext);
+            plaintext = protector.Unprotect(ciphertext);
             if (plaintext.Length > MaximumBytes) throw new InvalidDataException();
             var document = CoreJson.Read<LinkStoreDocument>(plaintext);
             if (document is null || document.Version != 1 || document.Links is null || document.Links.Count > 128)
@@ -111,6 +115,11 @@ public sealed class LinkStore(string path, ISecretProtector protector)
     public IReadOnlyList<PhoneSummary> List()
     {
         using var gate = Lock();
+        return Inspect();
+    }
+
+    public IReadOnlyList<PhoneSummary> Inspect()
+    {
         var document = Read();
         return document.Links.Select(l => new PhoneSummary(l.Alias, l.Name, l.LinkedAt, l.Alias == document.DefaultAlias)).ToArray();
     }

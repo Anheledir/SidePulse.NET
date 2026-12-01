@@ -64,3 +64,13 @@ This does not establish compatibility between arbitrary application versions:
 stop the host before upgrades and run matching CLI/host binaries. Restart remains
 Unknown with no restored session history; reset provides explicit recovery from
 abandoned sessions without a timeout inventing successful completion.
+
+## Manual output priority
+
+A successful `state`, `write` or `animations apply` holds its target for five
+seconds. CLI and host writes to the same resolved LED file or phone token
+are serialized within the same SPN configuration directory. The host retains
+the newest state during the hold and resumes with that state. It wakes up
+when a manual command notifies it, or on its next output event if notification
+cannot reach the host. A restart waits for new events and observes any
+remaining hold. Failed sends and previews do not start a hold.

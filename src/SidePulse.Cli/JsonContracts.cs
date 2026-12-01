@@ -12,7 +12,8 @@ public sealed record ScheduledUninstallReply(string state, string workspace);
 public sealed record FailedUninstallReply(string state, string error, string recoveryPackage);
 public sealed record SettingsReply(string path, bool dryRun, Preferences preferences);
 public sealed record StopReply(bool stopped);
-public sealed record HostRequest(string Command, int ProtocolVersion = 1);
+public sealed record HostRequest(string Command, int ProtocolVersion = 1,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OutputKey = null);
 public sealed record HostActivityReply(AgentState state, IReadOnlyList<SessionView> sessions);
 public sealed record DeliveryReply(bool dryRun, int bytes, int lines, string program);
 public sealed record DashboardReply(IReadOnlyList<Device> devices, string[] profiles);
@@ -59,6 +60,7 @@ public static class CliJson
 [JsonSerializable(typeof(HostSnapshot))]
 [JsonSerializable(typeof(HostActivityReply))]
 [JsonSerializable(typeof(DeliveryReply))]
+[JsonSerializable(typeof(TargetInspection))]
 [JsonSerializable(typeof(DashboardReply))]
 [JsonSerializable(typeof(ValidationReply))]
 [JsonSerializable(typeof(FrameReply[]))]
