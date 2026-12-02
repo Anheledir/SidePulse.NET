@@ -121,7 +121,8 @@ public sealed class HostCommand : AsyncCommand<HostSettings>
     {
         if (settings.NoProfile && settings.Profile is not null) throw new ArgumentException("Choose --profile or --no-profile.");
         var preferences = PreferenceStore.Default.Read();
-        var patterns = AnimationLibrary.ResolveProfile(settings.NoProfile ? null : settings.Profile ?? preferences.Profile, settings.Model ?? preferences.Model, settings.Device ?? preferences.Device)
+        var profile = settings.NoProfile ? null : settings.Profile ?? preferences.Profile;
+        var patterns = AnimationLibrary.ResolveProfile(profile, settings.Model ?? preferences.Model, profile is null || settings.Model is not null || preferences.Model is not null ? null : Delivery.ModelDevice(settings, preferences))
             .ToDictionary(item => item.Key, item => AnimationLibrary.WithBrightness(item.Value, settings.Brightness ?? (preferences.Brightness == 100 ? null : preferences.Brightness)));
         if (settings.Background) HostLogs.Detach();
         using var shutdown = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -129,7 +130,8 @@ public sealed class HostCommand : AsyncCommand<HostSettings>
         Console.CancelKeyPress += cancel;
         var sessions = new Sessions();
         AgentState? queued = null;
-        var outputs = Channel.CreateBounded<LedProgram>(new BoundedChannelOptions(1)
+        string? activeOutput = null;
+        var outputs = Channel.CreateBounded<(LedProgram Program, string? OnlyTarget)>(new BoundedChannelOptions(1)
         {
             SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest
         });
@@ -140,16 +142,30 @@ public sealed class HostCommand : AsyncCommand<HostSettings>
             if (settings.Json) Output.Print(new HostActivityReply(state, sessions.Snapshot));
             else Console.WriteLine($"Session retention: {state} ({sessions.Snapshot.Count} sessions)");
             if (state == queued) return;
-            outputs.Writer.TryWrite(patterns[state]);
+            outputs.Writer.TryWrite((patterns[state], null));
             queued = state;
         }
         var delivery = Task.Run(async () =>
         {
             try
             {
-                await foreach (var program in outputs.Reader.ReadAllAsync(shutdown.Token))
+                await foreach (var pending in outputs.Reader.ReadAllAsync(shutdown.Token))
                 {
-                    try { await Delivery.Send(settings, program, shutdown.Token, preferences); }
+                    var current = pending;
+                    try
+                    {
+                        while (true)
+                        {
+                            while (outputs.Reader.TryRead(out var latest))
+                            {
+                                // A targeted wake-up must not replace a general state update.
+                                current = (latest.Program, current.OnlyTarget is null ? null : latest.OnlyTarget);
+                            }
+                            if (await Delivery.Send(settings, current.Program, shutdown.Token, preferences,
+                                host: true, onlyTarget: current.OnlyTarget, observeTarget: key => Volatile.Write(ref activeOutput, key))) break;
+                            await Task.Delay(200, shutdown.Token);
+                        }
+                    }
                     catch (Exception ex) when (ex is IOException or ArgumentException or OperationCanceledException)
                     {
                         Console.Error.WriteLine("Output unavailable; check the device, token environment variable or network.");
@@ -193,13 +209,17 @@ public sealed class HostCommand : AsyncCommand<HostSettings>
                     if (request.RootElement.TryGetProperty("Command", out var command))
                     {
                         var action = command.GetString();
+                        if (action == "manual-output" && queued is { } known
+                            && request.RootElement.TryGetProperty("OutputKey", out var outputKey)
+                            && outputKey.GetString() is { Length: 64 } key && key == Volatile.Read(ref activeOutput))
+                            outputs.Writer.TryWrite((patterns[known], key));
                         if (action is "status" or "stop" or "reset")
                         {
                             if (action == "reset")
                             {
                                 sessions.Clear();
                                 queued = AgentState.Unknown;
-                                outputs.Writer.TryWrite(patterns[AgentState.Unknown]);
+                                outputs.Writer.TryWrite((patterns[AgentState.Unknown], null));
                             }
                             var response = IpcJson.Snapshot(new HostSnapshot(true, Environment.ProcessId, sessions.State, sessions.Snapshot));
                             await pipe.WriteAsync(response.Concat(new byte[] { 10 }).ToArray(), deadline.Token);
@@ -228,7 +248,7 @@ public sealed class HostCommand : AsyncCommand<HostSettings>
                     // Re-enqueue repeated states to recover after a failed delivery.
                     if (state != queued || !settings.DryRun)
                     {
-                        outputs.Writer.TryWrite(patterns[state]);
+                        outputs.Writer.TryWrite((patterns[state], null));
                         queued = state;
                     }
                 }

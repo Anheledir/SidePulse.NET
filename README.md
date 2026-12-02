@@ -2,9 +2,10 @@
 
 An unofficial .NET companion for SidePulse, with a Spectre.Console terminal interface.
 
-**Status: 0.1.0-beta.2 candidate. Feature parity and hardware validation are still in progress.**
+**Latest CLI release:** [0.1.0-beta.3](https://github.com/Anheledir/SidePulse.NET/releases/tag/v0.1.0-beta.3).
+**.NET library:** [SidePulse.NET 0.1.0-preview.1 on NuGet](https://www.nuget.org/packages/SidePulse.NET/0.1.0-preview.1).
 
-The command is **`spn`**. See [single-file beta notes](docs/releases/0.1.0-beta.2.md)
+The command is **`spn`**. See [Beta 3 release notes](docs/releases/0.1.0-beta.3.md)
 and [per-user installation/PATH](docs/wiki/Installation.md).
 
 Start with [Getting started](docs/wiki/Getting-Started.md) for build, USB, phone delivery and Copilot CLI instructions.
@@ -25,11 +26,11 @@ an agent is working, waiting for input or finished.
 The baseline is **C# / .NET 10 LTS**, **Spectre.Console** and
 **Spectre.Console.Cli**. Windows, macOS and Linux are supported by the preview;
 see the [platform matrix](docs/wiki/Platforms.md) for native credential requirements
-and architecture-specific validation. Beta 1 and beta 2 have been published; subsequent changes on main remain unreleased.
+and architecture-specific validation. Download the matching [published archive](https://github.com/Anheledir/SidePulse.NET/releases) and run `spn setup` to configure the CLI.
 
-Hardware/firmware, real provider sessions and the public release/update flow still
-need acceptance evidence. A live dashboard, device aliases, explicit Python
-migration, remote relay and read-only transports remain planned. See the
+Home shows a live host summary. The current source adds serial-based device
+aliases, target inspection and a five-second hold for manual output. Physical firmware validation, real provider
+sessions, Python migration and remote relay remain open. See the
 [architecture and QA review](docs/reviews/pr-12.md) and [open issues](https://github.com/Anheledir/SidePulse.NET/issues).
 
 ## Documentation
@@ -180,6 +181,10 @@ Use the `SidePulse.NET` NuGet package in .NET 10 applications to discover mounte
 devices and send LED programs to USB devices or phones. The
 [consumer sample](samples/SidePulse.Consumer/README.md) includes usage and a
 local package test.
+
+```sh
+dotnet add package SidePulse.NET --version 0.1.0-preview.1
+```
 
 Published GitHub releases trigger the NuGet workflow for the same tagged source.
 The library version advances separately from the CLI version. Releases that

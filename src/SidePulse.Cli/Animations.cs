@@ -155,7 +155,7 @@ public sealed class PatternApplyCommand : AsyncCommand<PatternApplySettings>
     public override async Task<int> ExecuteAsync(CommandContext context, PatternApplySettings settings, CancellationToken cancellationToken)
     {
         var preferences = PreferenceStore.Default.Read();
-        var model = settings.Model ?? preferences.Model ?? AnimationLibrary.DetectModel(settings.Device ?? preferences.Device);
+        var model = settings.Model ?? preferences.Model ?? AnimationLibrary.DetectModel(Delivery.ModelDevice(settings, preferences));
         var raw = settings.File is { } file ? new LedProgram(await System.IO.File.ReadAllTextAsync(file, cancellationToken)) : AnimationLibrary.Default.Get(settings.Name!, model);
         var program = AnimationLibrary.WithBrightness(raw, settings.Brightness ?? (preferences.Brightness == 100 ? null : preferences.Brightness));
         Animation.Parse(program, model);

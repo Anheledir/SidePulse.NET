@@ -143,7 +143,7 @@ def main():
             host = subprocess.Popen([exe, 'host', '--plain'], stdout=log, stderr=log, env=child_env)
             try:
                 # Repeated idempotent input accommodates host startup without a timing-only assertion.
-                for attempt in range(30):
+                for attempt in range(80):
                     assert host.poll() is None, 'Host exited: ' + (Path(directory) / 'host.log').read_text()
                     payload = json.dumps({'sessionId': 'smoke', 'timestamp': attempt + 1})
                     if os.name == 'nt':
@@ -162,13 +162,26 @@ def main():
                 competing = subprocess.run([exe, 'host', '--device', directory, '--plain'],
                                            text=True, capture_output=True, timeout=10, env=child_env)
                 assert competing.returncode != 0, 'A second host must not take ownership'
+                inspected = json.loads(run('target', 'inspect', '--json').stdout)
+                assert inspected['Source'] == 'preferred' and Path(inspected['Target']).samefile(target), inspected
+                run('write', '--device', directory, 'off')
+                assert target.read_text().strip() == 'off'
                 run('hook', 'agentStop', input=json.dumps({'sessionId': 'smoke', 'timestamp': 100, 'stopReason': 'end_turn'}))
-                for _ in range(30):
+                assert target.read_text().strip() == 'off', 'Host overwrote the manual hold'
+                for _ in range(80):
                     if '#00ff66' in target.read_text():
                         break
                     time.sleep(0.1)
                 else:
                     raise AssertionError('Host did not deliver the completed state')
+                run('state', 'waiting', '--device', str(target))
+                assert '#ff9900' in target.read_text()
+                for _ in range(80):
+                    if '#00ff66' in target.read_text():
+                        break
+                    time.sleep(0.1)
+                else:
+                    raise AssertionError('Host did not resume without another hook')
             finally:
                 host.terminate()
                 host.wait(timeout=10)

@@ -90,6 +90,13 @@ internal static class CliApplication
                 firmware.AddCommand<FirmwareVersionCommand>("version");
                 firmware.AddCommand<FirmwareUpgradeCommand>("upgrade");
             });
+            config.AddBranch("target", targets =>
+            {
+                targets.SetDescription("Inspect delivery targets and manage mounted device aliases.");
+                targets.AddCommand<TargetInspectCommand>("inspect");
+                targets.AddCommand<BindDeviceCommand>("bind");
+                targets.AddCommand<RemoveDeviceAliasCommand>("remove");
+            });
             config.AddCommand<DevicesCommand>("devices").WithDescription("List mounted SidePulse devices.");
             config.AddCommand<StateCommand>("state").WithDescription("Display an agent state on USB or iPhone.");
             config.AddCommand<WriteCommand>("write").WithDescription("Send a raw LED program with firmware envelope checks.");

@@ -15,7 +15,8 @@ public sealed record Preferences(int Version = 1, string? Device = null, string?
     {
         if (Version != 1) throw new ArgumentException("Unsupported settings version.");
         if (Device is not null && Phone is not null) throw new ArgumentException("Choose one preferred output.");
-        if (Device is not null && (!Path.IsPathFullyQualified(Device) || Device.IndexOfAny(['\r', '\n', '\0']) >= 0)) throw new ArgumentException("Use an absolute device path.");
+        if (Device is not null && (!Path.IsPathFullyQualified(Device) && !Device.StartsWith('@') || Device.IndexOfAny(['\r', '\n', '\0']) >= 0)) throw new ArgumentException("Use an absolute device path.");
+        if (Device?.StartsWith('@') == true) PhoneTokens.Alias(Device[1..]);
         if (Phone is not null && !Phone.Equals("default", StringComparison.OrdinalIgnoreCase)) PhoneTokens.Alias(Phone);
         if (Brightness is < 0 or > 100) throw new ArgumentException("Brightness must be 0..100.");
         if (Profile is not null) AnimationLibrary.Name(Profile);

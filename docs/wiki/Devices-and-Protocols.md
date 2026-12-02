@@ -112,3 +112,24 @@ enables storage, verifies the reconnected serial/version, restores the saved
 storage-off preference **before** sending image bytes, and matches the mounted drive.
 If storage preparation fails, no firmware bytes are sent. Read the error and check
 `storage status` before retrying. Hardware acceptance for these paths remains open.
+
+## Device aliases and target inspection
+
+```sh
+spn target bind desk /path/to/sidepulse
+spn target inspect --device @desk --json
+spn settings set --device @desk
+spn target inspect
+spn target remove desk
+```
+
+Aliases use the model and assigned serial from the mounted device's
+`STATUS.TXT`. They follow a device across mount changes. Missing serials,
+missing devices, and duplicate matches require an explicit path.
+
+Inspection reports the effective target and whether it came from command
+arguments, preferences, or automatic discovery. Explicit options override
+preferences. Automatic selection chooses one mounted device, then a saved
+phone if there are no mounted devices. An unavailable explicit or preferred
+target reports an error. Inspection sends no output, changes no preferences
+or vault data, and prints only the environment variable name for token targets.

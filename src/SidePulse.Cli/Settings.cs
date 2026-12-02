@@ -32,14 +32,14 @@ public sealed class PreferencesCommand : Command<PreferenceSettings>
         {
             value = value with
             {
-                Device = settings.Auto || settings.Phone is not null ? null : settings.Device is not null ? Path.GetFullPath(settings.Device) : value.Device,
+                Device = settings.Auto || settings.Phone is not null ? null : settings.Device is not null ? (DeviceAliases.IsAlias(settings.Device) ? settings.Device : Path.GetFullPath(settings.Device)) : value.Device,
                 Phone = settings.Auto || settings.Device is not null ? null : settings.Phone ?? value.Phone,
                 Brightness = settings.Brightness ?? value.Brightness,
                 Profile = settings.NoProfile ? null : settings.Profile ?? value.Profile,
                 Model = settings.Model ?? value.Model, Shell = settings.Shell ?? value.Shell
             };
             value.Validate();
-            if (value.Profile is not null) _ = AnimationLibrary.ResolveProfile(value.Profile, value.Model, value.Device);
+            if (value.Profile is not null) _ = AnimationLibrary.ResolveProfile(value.Profile, value.Model, DeviceAliases.Expand(value.Device));
         }
         if (settings.Action != "show" && !settings.DryRun) store.Save(value);
         if (settings.Json) Output.Print(new SettingsReply(PreferenceStore.DefaultPath, settings.DryRun, value));
