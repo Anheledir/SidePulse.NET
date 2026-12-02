@@ -135,6 +135,16 @@ public sealed class HostCommand : AsyncCommand<HostSettings>
         {
             SingleReader = true, SingleWriter = true, FullMode = BoundedChannelFullMode.DropOldest
         });
+        void ExpireSessions()
+        {
+            if (!sessions.ExpireQuietSessions()) return;
+            var state = sessions.State;
+            if (settings.Json) Output.Print(new HostActivityReply(state, sessions.Snapshot));
+            else Console.WriteLine($"Session retention: {state} ({sessions.Snapshot.Count} sessions)");
+            if (state == queued) return;
+            outputs.Writer.TryWrite((patterns[state], null));
+            queued = state;
+        }
         var delivery = Task.Run(async () =>
         {
             try
@@ -173,7 +183,14 @@ public sealed class HostCommand : AsyncCommand<HostSettings>
                 PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | PipeOptions.FirstPipeInstance);
             while (!shutdown.IsCancellationRequested)
             {
-                await pipe.WaitForConnectionAsync(shutdown.Token);
+                var connection = pipe.WaitForConnectionAsync(shutdown.Token);
+                while (!connection.IsCompleted)
+                {
+                    try { await connection.WaitAsync(TimeSpan.FromSeconds(1), shutdown.Token); }
+                    catch (TimeoutException) { ExpireSessions(); }
+                }
+                await connection;
+                ExpireSessions();
                 try
                 {
                     using var deadline = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);

@@ -74,3 +74,22 @@ the newest state during the hold and resumes with that state. It wakes up
 when a manual command notifies it, or on its next output event if notification
 cannot reach the host. A restart waits for new events and observes any
 remaining hold. Failed sends and previews do not start a hold.
+
+## Session retention and recovery
+
+Idle, Done and Unknown sessions expire 30 minutes after the host last accepted
+an event for them. The host uses elapsed time on the host and checks while
+waiting for hooks. Provider timestamps still reject older events while a
+session is tracked. An event received after eviction starts a new entry.
+
+Working, Waiting and Error stay visible until their provider updates them or
+you run `spn host reset`. A quiet agent may still be working or waiting for
+you, so elapsed time alone does not mark it complete. If the host reaches
+1,024 sessions, it evicts the oldest quiet entry first. When all entries
+are active or unresolved, it keeps them and declines new session IDs until
+capacity becomes available.
+
+A restart starts with an empty snapshot and Unknown state, whether the host
+stopped gracefully or crashed. The host waits for new events before sending
+another LED program. Use `spn host reset` to clear abandoned entries and
+explicitly display Unknown while the host is running.

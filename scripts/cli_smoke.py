@@ -163,7 +163,7 @@ def main():
                                            text=True, capture_output=True, timeout=10, env=child_env)
                 assert competing.returncode != 0, 'A second host must not take ownership'
                 inspected = json.loads(run('target', 'inspect', '--json').stdout)
-                assert inspected['Source'] == 'preferred' and Path(inspected['Target']) == target
+                assert inspected['Source'] == 'preferred' and Path(inspected['Target']).samefile(target), inspected
                 run('write', '--device', directory, 'off')
                 assert target.read_text().strip() == 'off'
                 run('hook', 'agentStop', input=json.dumps({'sessionId': 'smoke', 'timestamp': 100, 'stopReason': 'end_turn'}))
