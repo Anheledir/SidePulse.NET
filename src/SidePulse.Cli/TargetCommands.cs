@@ -61,3 +61,17 @@ public sealed class RemoveDeviceAliasCommand : Command<AliasSettings>
         return 0;
     }
 }
+
+
+public sealed class ListDeviceAliasesCommand : Command<DevicesSettings>
+{
+    public override int Execute(CommandContext context, DevicesSettings settings, CancellationToken token)
+    {
+        var aliases = DeviceAliases.List();
+        if (settings.Json) Output.Print(aliases);
+        else if (aliases.Count == 0) Console.WriteLine("No device aliases. Use spn target bind <alias> <path>.");
+        else foreach (var alias in aliases)
+            Console.WriteLine($"@{alias.Alias}: {alias.Status}" + (alias.Path is null ? "" : $" · {alias.Path}"));
+        return 0;
+    }
+}

@@ -93,6 +93,7 @@ internal static class CliApplication
             config.AddBranch("target", targets =>
             {
                 targets.SetDescription("Inspect delivery targets and manage mounted device aliases.");
+                targets.AddCommand<ListDeviceAliasesCommand>("list").WithDescription("List saved device aliases and their connection status.");
                 targets.AddCommand<TargetInspectCommand>("inspect");
                 targets.AddCommand<BindDeviceCommand>("bind");
                 targets.AddCommand<RemoveDeviceAliasCommand>("remove");

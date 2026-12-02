@@ -28,6 +28,19 @@ public sealed class DeviceAliasTests
             Assert.Throws<IOException>(() => DeviceAliases.Match(identity, [original, moved]));
             Assert.Throws<IOException>(() => DeviceAliases.Match(identity, [different]));
             Assert.Throws<IOException>(() => DeviceAliases.Identity(Create("missing", "unassigned").Path));
+
+            var bindings = Directory.CreateDirectory(Path.Combine(root, "bindings")).FullName;
+            File.WriteAllText(Path.Combine(bindings, "alias-desk"), identity);
+            File.WriteAllText(Path.Combine(bindings, "alias-away"), "dot:SPD-999999");
+            File.WriteAllText(Path.Combine(bindings, "alias-duplicate"), DeviceAliases.Identity(different.Path));
+            File.WriteAllText(Path.Combine(bindings, "alias-temp.tmp"), identity);
+            var duplicate = Create("duplicate", "SPD-000456");
+            Assert.Equal(new[]
+            {
+                new DeviceAliasStatus("away", "disconnected", null),
+                new DeviceAliasStatus("desk", "connected", moved.Path),
+                new DeviceAliasStatus("duplicate", "ambiguous", null)
+            }, DeviceAliases.List(bindings, [moved, different, duplicate]));
         }
         finally { Directory.Delete(root, true); }
     }
