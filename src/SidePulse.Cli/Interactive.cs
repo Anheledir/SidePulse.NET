@@ -144,12 +144,12 @@ public static class Interactive
     {
         if (!InSession) return AnsiConsole.Prompt(value is null ? new TextPrompt<string>(Markup.Escape(prompt)) : new TextPrompt<string>(Markup.Escape(prompt)).DefaultValue(value));
         var text = Drafts.GetValueOrDefault(prompt, value ?? "");
-        Console.WriteLine(prompt + " · Enter save · Esc/Ctrl+C back (input retained) · Ctrl+U clear");
-        Console.Write(text);
         var controlC = Console.TreatControlCAsInput;
         try
         {
             Console.TreatControlCAsInput = true;
+            Console.WriteLine(prompt + " · Enter save · Esc/Ctrl+C back (input retained) · Ctrl+U clear");
+            Console.Write(text);
             while (true)
             {
                 var key = Console.ReadKey(true);
