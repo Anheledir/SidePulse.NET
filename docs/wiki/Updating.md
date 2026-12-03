@@ -80,14 +80,14 @@ paths may be removed manually to reclaim space. Failed updates preserve evidence
 
 ## Publishing
 
-The Prepare release workflow accepts matching `vVERSION` tags or manual dispatch on
-`main`. The project version and matching `docs/releases/VERSION.md` are required.
+Run the Prepare release workflow manually on `main`. The project version and
+matching `docs/releases/VERSION.md` are required.
 It builds/tests all three native platforms and verifies all six runtime archives.
 **Publication stays manual:** preparation creates an unpublished draft; it never
 publishes a release or rewrites an existing tag.
 
-All preparation runs share one non-cancelling concurrency group, including tag and
-manual-dispatch runs. Preflight refuses any already-published version before building,
+All preparation runs share one non-cancelling concurrency group. Preflight refuses
+any already-published version before building,
 even if an extra draft has the same tag. Use a new project version and matching notes.
 An existing draft must match its commit, notes, prerelease flag and recorded asset
 inventory. Complete drafts are reused without rebuilding or replacing anything.

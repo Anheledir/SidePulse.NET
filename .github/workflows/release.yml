@@ -1,7 +1,5 @@
 name: Prepare release
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,16 +24,14 @@ jobs:
         id: version
         env:
           RELEASE_REF: ${{ github.ref }}
-          RELEASE_EVENT: ${{ github.event_name }}
         run: |
           python3 - <<'PY'
           import os, re, pathlib, xml.etree.ElementTree as ET
           version = ET.parse('src/SidePulse.Cli/SidePulse.Cli.csproj').findtext('./PropertyGroup/Version')
           if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?', version):
               raise SystemExit('Invalid project release version.')
-          expected = 'refs/heads/main' if os.environ['RELEASE_EVENT'] == 'workflow_dispatch' else 'refs/tags/v' + version
-          if os.environ['RELEASE_REF'] != expected:
-              raise SystemExit('Dispatch on main, or push a matching vVERSION tag.')
+          if os.environ['RELEASE_REF'] != 'refs/heads/main':
+              raise SystemExit('Dispatch on main.')
           if not pathlib.Path('docs/releases/' + version + '.md').is_file():
               raise SystemExit('Versioned release notes are required.')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
