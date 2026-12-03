@@ -2,10 +2,10 @@
 
 An unofficial .NET companion for SidePulse, with a Spectre.Console terminal interface.
 
-**Latest CLI release:** [0.1.0-beta.3](https://github.com/Anheledir/SidePulse.NET/releases/tag/v0.1.0-beta.3).
+**Latest CLI release:** [0.1.0-beta.4](https://github.com/Anheledir/SidePulse.NET/releases/tag/v0.1.0-beta.4).
 **.NET library:** [SidePulse.NET 0.1.0-preview.1 on NuGet](https://www.nuget.org/packages/SidePulse.NET/0.1.0-preview.1).
 
-The command is **`spn`**. See [Beta 3 release notes](docs/releases/0.1.0-beta.3.md)
+The command is **`spn`**. See [Beta 4 release notes](docs/releases/0.1.0-beta.4.md)
 and [per-user installation/PATH](docs/wiki/Installation.md).
 
 Start with [Getting started](docs/wiki/Getting-Started.md) for build, USB, phone delivery and Copilot CLI instructions.
@@ -153,9 +153,8 @@ verifies SHA-256, stages the complete distribution and replaces it after the CLI
 exits. A backup and startup probe support rollback. Use self-contained packages
 with an installation manifest; older previews need one manual upgrade. Stop the
 host first and confirm `installed` before restarting it. See
-[updating and recovery](docs/wiki/Updating.md). Adding the release workflow does not
-publish a release. A matching version tag or manual Prepare release run on `main`
-builds and verifies six archives, then creates an unpublished release draft. Published
+[updating and recovery](docs/wiki/Updating.md). Run Prepare release manually on
+`main` to build and verify six archives and create an unpublished release draft. Published
 versions are refused; repeat runs reuse complete drafts or resume their original artifacts.
 Publishing the reviewed draft is a separate explicit release action.
 

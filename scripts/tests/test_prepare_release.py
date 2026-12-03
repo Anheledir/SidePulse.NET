@@ -134,8 +134,9 @@ class DraftPreparationTests(unittest.TestCase):
                 prepare(api, root, self.version, self.commit, self.notes, '100')
         self.assertEqual([], api.uploaded)
 
-    def test_tag_and_dispatch_share_one_non_cancelling_serialization_group(self):
+    def test_manual_dispatch_uses_one_non_cancelling_serialization_group(self):
         workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/release.yml').read_text()
+        self.assertEqual('  workflow_dispatch:\n', workflow.split('\non:\n')[1].split('permissions:')[0])
         self.assertIn('group: release-preparation\n  cancel-in-progress: false', workflow)
         self.assertNotIn('group: release-${{ github.ref }}', workflow)
         self.assertIn("needs.validate.outputs.mode == 'new'", workflow)
