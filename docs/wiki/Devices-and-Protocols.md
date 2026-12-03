@@ -117,6 +117,7 @@ If storage preparation fails, no firmware bytes are sent. Read the error and che
 
 ```sh
 spn target bind desk /path/to/sidepulse
+spn target list --json
 spn target inspect --device @desk --json
 spn settings set --device @desk
 spn target inspect
@@ -126,6 +127,9 @@ spn target remove desk
 Aliases use the model and assigned serial from the mounted device's
 `STATUS.TXT`. They follow a device across mount changes. Missing serials,
 missing devices, and duplicate matches require an explicit path.
+
+Listing reports `connected`, `disconnected` or `ambiguous` for every saved alias.
+Only connected aliases report an unambiguous `LEDS.LED` path.
 
 Inspection reports the effective target and whether it came from command
 arguments, preferences, or automatic discovery. Explicit options override

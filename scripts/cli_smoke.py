@@ -71,6 +71,18 @@ def main():
     with tempfile.TemporaryDirectory(prefix='SidePulse test ü ') as directory:
         child_env['SIDEPULSE_NET_HOME'] = str(Path(directory) / 'config')
         settings_path = Path(child_env['SIDEPULSE_NET_HOME']) / 'settings.json'
+        assert json.loads(run('target', 'list', '--json').stdout) == []
+        assert not settings_path.parent.exists(), 'Listing aliases created configuration'
+        alias_device = Path(directory) / 'alias-device'
+        alias_device.mkdir()
+        (alias_device / 'LEDS.LED').write_text('off', encoding='utf-8')
+        (alias_device / 'STATUS.TXT').write_text('app_version 1.1.17\nserial SPD-999987\n', encoding='utf-8')
+        run('target', 'bind', 'desk', str(alias_device))
+        assert json.loads(run('target', 'list', '--json').stdout) == [
+            {'Alias': 'desk', 'Status': 'disconnected', 'Path': None}
+        ]
+        run('target', 'remove', 'desk')
+        assert json.loads(run('target', 'list', '--json').stdout) == []
         initial = json.loads(run('settings', '--json').stdout)
         assert initial['preferences']['Brightness'] == 100 and not settings_path.exists()
         run('settings', 'set', '--brightness', '42', '--shell', 'bash', '--dry-run')

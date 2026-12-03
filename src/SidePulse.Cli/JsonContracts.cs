@@ -61,6 +61,7 @@ public static class CliJson
 [JsonSerializable(typeof(HostActivityReply))]
 [JsonSerializable(typeof(DeliveryReply))]
 [JsonSerializable(typeof(TargetInspection))]
+[JsonSerializable(typeof(IReadOnlyList<DeviceAliasStatus>))]
 [JsonSerializable(typeof(DashboardReply))]
 [JsonSerializable(typeof(ValidationReply))]
 [JsonSerializable(typeof(FrameReply[]))]
