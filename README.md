@@ -3,7 +3,7 @@
 An unofficial .NET companion for SidePulse, with a Spectre.Console terminal interface.
 
 **Latest CLI release:** [0.1.0-beta.4](https://github.com/Anheledir/SidePulse.NET/releases/tag/v0.1.0-beta.4).
-**.NET library:** [SidePulse.NET 0.1.0-preview.1 on NuGet](https://www.nuget.org/packages/SidePulse.NET/0.1.0-preview.1).
+**.NET library:** [SidePulse.NET 0.1.0-preview.2 on NuGet](https://www.nuget.org/packages/SidePulse.NET/0.1.0-preview.2).
 
 The command is **`spn`**. See [Beta 4 release notes](docs/releases/0.1.0-beta.4.md)
 and [per-user installation/PATH](docs/wiki/Installation.md).
@@ -182,7 +182,7 @@ devices and send LED programs to USB devices or phones. The
 local package test.
 
 ```sh
-dotnet add package SidePulse.NET --version 0.1.0-preview.1
+dotnet add package SidePulse.NET --version 0.1.0-preview.2
 ```
 
 Published GitHub releases trigger the NuGet workflow for the same tagged source.
